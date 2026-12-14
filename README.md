@@ -16,6 +16,7 @@
 | 脚本 | 说明 |
 |------|------|
 | [`shell/setup_env_final.sh`](shell/setup_env_final.sh) | 一键配置 zsh + oh-my-zsh。核心是把通用配置抽到 `~/.shell_common`，实现 bashrc / zshrc 安全隔离：在 zsh 里误 `source ~/.bashrc` 不会污染 prompt，同时保留原 bashrc 里的 PATH（如 `ducc`）。附带 `pcp` 并行复制函数。 |
+| [`shell/install_cli_tools.sh`](shell/install_cli_tools.sh) | 在 Ubuntu / Debian 上一键安装 zsh（+ oh-my-zsh 及 `zsh-autosuggestions` / `zsh-syntax-highlighting` 插件）、codex、claude code、gemini。没有 Node.js ≥ 20 时自动下载官方包；命令软链到 `/usr/local/bin`，不用改 PATH；已有的 `~/.zshrc` 只在 `plugins=(...)` 里补插件名并自动备份。幂等，可只装指定工具：`bash shell/install_cli_tools.sh zsh claude`。 |
 
 ### 存储
 
