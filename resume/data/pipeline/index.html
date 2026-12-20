@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>预训练数据管线 · 张宇含</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0d1117; --bg2:#141a23; --bg3:#1a212c; --line:#232a36; --line2:#2f3846;
+  --fg:#d6dae3; --fg2:#8b94a8; --fg3:#5d6679;
+  --a:#e39a5c; --b:#5ec8d8; --c:#a78bfa; --d:#6ee7a8; --e:#e87a7a;
+  --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.72;-webkit-font-smoothing:antialiased}
+#wrap{display:grid;grid-template-columns:236px minmax(0,1fr);max-width:1400px;margin:0 auto}
+nav{position:sticky;top:0;height:100vh;overflow-y:auto;border-right:1px solid var(--line);padding:26px 16px 50px}
+nav::-webkit-scrollbar{width:5px}nav::-webkit-scrollbar-thumb{background:var(--line2);border-radius:3px}
+.bk{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--fg3);text-decoration:none;margin-bottom:18px}
+.bk:hover{color:var(--a)}
+.brand{font-size:15.5px;font-weight:640;margin-bottom:3px}
+.brand2{font-family:var(--mono);font-size:11px;color:var(--fg3);margin-bottom:22px}
+nav ol{list-style:none;counter-reset:s}
+nav ol>li{counter-increment:s}
+nav a{display:block;color:var(--fg2);text-decoration:none;font-size:13.5px;padding:6px 9px 6px 30px;border-radius:5px;position:relative;line-height:1.4}
+nav ol>li>a::before{content:counter(s,decimal-leading-zero);position:absolute;left:7px;top:6px;font-family:var(--mono);font-size:10.5px;color:var(--fg3)}
+nav a:hover{color:var(--fg);background:var(--bg3)}
+nav a.on{color:var(--a);background:rgba(227,154,92,.09);font-weight:600}
+nav a.on::before{color:var(--a)}
+main{padding:0 0 110px;min-width:0}
+section{padding:54px 48px;border-bottom:1px solid var(--line)}
+#prog{position:fixed;top:0;left:0;height:2px;background:var(--a);z-index:50;width:0}
+@media(max-width:1000px){#wrap{grid-template-columns:1fr}nav{display:none}section{padding:38px 20px}}
+</style>
+<style>
+.kicker{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--fg3);margin-bottom:10px}
+h1{font-size:clamp(27px,3.4vw,40px);line-height:1.14;font-weight:680;letter-spacing:-.025em;margin-bottom:16px}
+h2{font-size:clamp(21px,2.3vw,27px);line-height:1.25;font-weight:660;letter-spacing:-.018em;margin-bottom:10px}
+h3{font-size:16px;font-weight:640;margin:30px 0 10px}
+h3 .n{font-family:var(--mono);font-size:11px;color:var(--a);margin-right:8px;font-weight:500}
+h4{font-size:14px;font-weight:640;margin:18px 0 7px}
+.lead{font-size:16.5px;color:var(--fg2);max-width:74ch;line-height:1.7}
+p{max-width:80ch;margin-bottom:12px;color:#c3cad7}
+code{font-family:var(--mono);font-size:.87em;background:var(--bg3);color:var(--b);padding:1.5px 5px;border-radius:4px;white-space:nowrap}
+strong{color:#fff;font-weight:620}
+ul,ol{max-width:80ch;margin:0 0 13px 0;padding-left:20px;color:#c3cad7}
+li{margin-bottom:5px}li::marker{color:var(--fg3)}
+a.ix{color:var(--b);text-decoration:none;border-bottom:1px dotted var(--line2)}
+/* hero */
+#hero{padding:70px 48px 52px;border-bottom:1px solid var(--line)}
+.meta{display:flex;flex-wrap:wrap;gap:7px;margin-top:22px}
+.tag{font-family:var(--mono);font-size:11px;padding:4px 10px;border:1px solid var(--line2);border-radius:4px;color:var(--fg2)}
+.tag b{color:var(--a);font-weight:600}
+/* 怎么做 / 为什么 / 收益 */
+.hw{margin:18px 0;max-width:84ch}
+.hw>div{display:grid;grid-template-columns:62px 1fr;gap:16px;padding:12px 0;border-top:1px solid var(--line)}
+.hw>div:last-child{border-bottom:1px solid var(--line)}
+.hw .l{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;color:var(--fg3);padding-top:4px;white-space:nowrap}
+.hw .why .l{color:var(--c)}
+.hw .gain .l{color:var(--d)}
+.hw p{margin-bottom:0;font-size:14.2px}
+.hw p+p{margin-top:8px}
+.hw ul{margin-bottom:0;font-size:14px}
+.hw .gain p{color:var(--d)}
+.hw .gain b{color:#fff;font-weight:620}
+/* 表格 */
+.tw{overflow-x:auto;margin:16px 0;border:1px solid var(--line);border-radius:7px}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:520px}
+th{text-align:left;font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg3);padding:10px 13px;border-bottom:1px solid var(--line2);background:var(--bg2);white-space:nowrap}
+td{padding:9px 13px;border-bottom:1px solid var(--line);color:#c3cad7;vertical-align:top;line-height:1.55}
+tbody tr:last-child td{border-bottom:0}
+td.m{font-family:var(--mono);font-size:12px;color:var(--b);white-space:nowrap}
+td.num{font-family:var(--mono);color:var(--a);text-align:right;white-space:nowrap}
+.own{font-family:var(--mono);font-size:10px;letter-spacing:.06em;padding:2px 7px;border-radius:3px;white-space:nowrap}
+.own.me{background:rgba(227,154,92,.14);color:var(--a)}
+.own.tm{background:rgba(139,148,168,.12);color:var(--fg3)}
+pre{background:#0a0e14;border:1px solid var(--line);border-radius:7px;padding:14px 16px;overflow-x:auto;margin:14px 0;font-family:var(--mono);font-size:12.2px;line-height:1.66;color:#b9c1d0}
+pre code{background:none;padding:0;color:inherit;white-space:pre}
+pre .c{color:var(--fg3)} pre .s{color:var(--d)} pre .n{color:var(--a)}
+.note{border-left:2px solid var(--line2);padding:2px 0 2px 15px;margin:16px 0;font-size:13.8px;color:var(--fg2);max-width:82ch}
+footer{padding:32px 48px 70px;color:var(--fg3);font-size:12px;font-family:var(--mono);line-height:1.9}
+footer a{color:var(--fg2);text-decoration:none}
+</style>
+<style>
+/* ================= 动画演示 ================= */
+.demo{margin:22px 0 8px;border:1px solid var(--line);border-radius:9px;background:var(--bg2);overflow:hidden}
+.dhead{display:flex;align-items:center;gap:12px;padding:11px 15px;border-bottom:1px solid var(--line);background:var(--bg3)}
+.dhead .dt{font-size:13.5px;font-weight:620}
+.dhead .dn{font-family:var(--mono);font-size:11px;color:var(--fg3);margin-left:auto}
+.dscroll{overflow-x:auto;padding:14px 0}
+.stage{position:relative;width:960px;height:392px;margin:0 16px}
+/* 文档块 */
+.doc{position:absolute;width:56px;height:19px;border-radius:3px;background:var(--bg3);border:1px solid var(--line2);
+  font-family:var(--mono);font-size:9px;color:var(--fg2);display:flex;align-items:center;justify-content:center;
+  transition:transform .55s cubic-bezier(.4,0,.2,1),opacity .4s,background .4s,border-color .4s;left:0;top:0}
+.doc.tpl{background:rgba(232,122,122,.16);border-color:rgba(232,122,122,.5);color:#f0a0a0}
+.doc.rep{background:rgba(227,154,92,.16);border-color:rgba(227,154,92,.5);color:var(--a)}
+.doc.dup{background:rgba(167,139,250,.16);border-color:rgba(167,139,250,.5);color:#c4b0ff}
+.doc.gone{opacity:.16}
+.doc.keep{background:rgba(110,231,168,.2);border-color:var(--d);color:#9df0c4}
+/* 签名条 */
+.sig{position:absolute;left:0;top:0;width:56px;height:5px;border-radius:2px;opacity:0;
+  transition:opacity .4s,transform .55s cubic-bezier(.4,0,.2,1);
+  background:repeating-linear-gradient(90deg,var(--b) 0 3px,transparent 3px 5px)}
+.sig.on{opacity:.75}
+/* 桶 */
+.bkt{position:absolute;border:1px dashed var(--line2);border-radius:6px;background:rgba(255,255,255,.014);
+  opacity:0;transition:opacity .4s,left .55s cubic-bezier(.4,0,.2,1),width .55s cubic-bezier(.4,0,.2,1),border-color .4s}
+.bkt.on{opacity:1}
+.bkt.hot{border-color:rgba(232,122,122,.65);background:rgba(232,122,122,.05)}
+.bkt.split{border-color:rgba(110,231,168,.5);background:rgba(110,231,168,.035)}
+.bkl{position:absolute;top:-9px;left:9px;font-family:var(--mono);font-size:9.5px;padding:1px 6px;
+  background:var(--bg2);color:var(--fg3);letter-spacing:.04em}
+.bkt.hot .bkl{color:var(--e)}
+.bkt.split .bkl{color:var(--d)}
+.cmp{position:absolute;bottom:-8px;right:9px;font-family:var(--mono);font-size:9.5px;padding:1px 6px;
+  background:var(--bg2);color:var(--fg3);opacity:0;transition:opacity .4s,color .4s}
+.cmp.on{opacity:1}
+.cmp.bad{color:var(--e)}
+.cmp.good{color:var(--d)}
+/* 子桶分隔线 */
+.sdiv{position:absolute;width:1px;background:rgba(110,231,168,.28);opacity:0;transition:opacity .4s}
+.sdiv.on{opacity:1}
+/* reducer 进度 */
+.red{position:absolute;transition:opacity .4s,transform .55s cubic-bezier(.4,0,.2,1);opacity:0;width:132px}
+.red.on{opacity:1}
+.red .rl{font-family:var(--mono);font-size:9.5px;color:var(--fg3);margin-bottom:3px}
+.red .rt{height:5px;background:var(--bg3);border-radius:3px;overflow:hidden}
+.red .rf{height:100%;width:0;border-radius:3px;background:var(--d);transition:width .8s ease}
+.red.stuck .rf{background:var(--e)}
+.red.stuck .rl{color:var(--e)}
+/* 说明标签 */
+.anno{position:absolute;font-family:var(--mono);font-size:10.5px;color:var(--fg3);opacity:0;transition:opacity .4s;line-height:1.5}
+.anno.on{opacity:1}
+.anno b{color:var(--a);font-weight:600}
+.anno.warn b{color:var(--e)}
+.anno.ok b{color:var(--d)}
+/* 控制条 */
+.dctl{display:flex;align-items:center;gap:8px;padding:11px 15px;border-top:1px solid var(--line);background:var(--bg3);flex-wrap:wrap}
+.dctl button{font-family:var(--mono);font-size:11.5px;padding:5px 12px;border-radius:5px;border:1px solid var(--line2);
+  background:var(--bg2);color:var(--fg2);cursor:pointer;transition:.15s}
+.dctl button:hover:not(:disabled){border-color:var(--a);color:var(--a)}
+.dctl button:disabled{opacity:.35;cursor:default}
+.dctl .pv{border-color:rgba(227,154,92,.45);color:var(--a)}
+.dots{display:flex;gap:5px;margin-left:4px}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--line2);cursor:pointer;transition:.2s}
+.dots i.on{background:var(--a);transform:scale(1.3)}
+.dcap{padding:13px 16px;border-top:1px solid var(--line);font-size:13.6px;color:#c3cad7;min-height:76px}
+.dcap .ct{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;color:var(--a);margin-bottom:5px}
+.dcap p{margin:0;max-width:88ch;font-size:13.6px}
+.dcap .q{color:var(--fg2);margin-top:5px!important}
+/* ---- 装箱演示 ---- */
+.stage2{position:relative;width:780px;height:352px;margin:0 16px}
+.wrow{position:absolute;left:70px;width:560px;height:26px;border:1px solid var(--line2);border-radius:4px;
+  background:repeating-linear-gradient(45deg,rgba(255,255,255,.035) 0 4px,transparent 4px 8px);
+  opacity:0;transition:opacity .4s}
+.wrow.on{opacity:1}
+.wrow.full{border-color:rgba(110,231,168,.45)}
+.wlab{position:absolute;left:0;width:60px;text-align:right;font-family:var(--mono);font-size:10px;
+  color:var(--fg3);line-height:26px;opacity:0;transition:opacity .4s}
+.wlab.on{opacity:1}
+.wfill{position:absolute;left:642px;font-family:var(--mono);font-size:10.5px;line-height:26px;
+  color:var(--fg3);opacity:0;transition:opacity .4s;white-space:nowrap}
+.wfill.on{opacity:1}
+.wfill.hi{color:var(--d)} .wfill.lo{color:var(--e)}
+.pdoc{position:absolute;left:0;top:0;height:22px;border-radius:3px;font-family:var(--mono);font-size:9.5px;
+  display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;
+  transition:transform .6s cubic-bezier(.4,0,.2,1),width .6s cubic-bezier(.4,0,.2,1),opacity .4s}
+.pdoc.c1{background:rgba(94,200,216,.3);border:1px solid rgba(94,200,216,.7);color:#a8e4ee}
+.pdoc.c2{background:rgba(167,139,250,.3);border:1px solid rgba(167,139,250,.7);color:#cdbcff}
+.pdoc.c3{background:rgba(227,154,92,.3);border:1px solid rgba(227,154,92,.7);color:#f2c79b}
+.pdoc.c4{background:rgba(110,231,168,.3);border:1px solid rgba(110,231,168,.7);color:#a8f0cc}
+.pdoc.c5{background:rgba(232,122,122,.3);border:1px solid rgba(232,122,122,.7);color:#f5b4b4}
+.pdoc.c6{background:rgba(139,148,168,.32);border:1px solid rgba(139,148,168,.7);color:#c0c8d8}
+.pdoc.off{opacity:0}
+.ord{position:absolute;font-family:var(--mono);font-size:10px;color:var(--a);opacity:0;transition:opacity .4s}
+.ord.on{opacity:1}
+.trunc{position:absolute;height:22px;border-radius:0 3px 3px 0;background:repeating-linear-gradient(45deg,
+  rgba(232,122,122,.35) 0 4px,rgba(232,122,122,.12) 4px 8px);border:1px solid rgba(232,122,122,.6);
+  font-family:var(--mono);font-size:9px;color:#f5b4b4;display:flex;align-items:center;justify-content:center;
+  opacity:0;transition:opacity .4s}
+.trunc.on{opacity:1}
+.sum{position:absolute;left:70px;font-family:var(--mono);font-size:11.5px;opacity:0;transition:opacity .4s;line-height:1.7}
+.sum.on{opacity:1}
+.sum b{color:var(--d)} .sum i{font-style:normal;color:var(--e)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;padding:0 16px 4px;font-family:var(--mono);font-size:10.5px;color:var(--fg3)}
+.legend span{display:flex;align-items:center;gap:5px}
+.legend i{width:16px;height:9px;border-radius:2px;display:inline-block}
+/* ---- 折线图 ---- */
+.chart{margin:18px 0;border:1px solid var(--line);border-radius:8px;background:var(--bg2);padding:12px 10px 6px;overflow-x:auto}
+.chart svg{display:block}
+.chart .gl{stroke:var(--line);stroke-width:1}
+.chart .ax{stroke:var(--line2);stroke-width:1}
+.chart text{font-family:var(--mono);font-size:9.5px;fill:var(--fg3)}
+.chart polyline{fill:none;stroke-width:1.8;stroke-linejoin:round}
+.chart circle{stroke:var(--bg2);stroke-width:1.5}
+.clg{display:flex;gap:18px;flex-wrap:wrap;padding:8px 4px 2px;font-family:var(--mono);font-size:10.5px;color:var(--fg2)}
+.clg span{display:flex;align-items:center;gap:6px}
+.clg i{width:18px;height:2px;display:inline-block}
+</style>
+</head>
+<body>
+<div id="prog"></div>
+<div id="wrap">
+<nav>
+  <a class="bk" href="../">← 数据方向</a>
+  <div class="brand">预训练数据管线</div>
+  <div class="brand2">张宇含 · 百度 MEG/AMU</div>
+  <ol>
+    <li><a href="#s1">概览</a></li>
+    <li><a href="#s2">文档级去重</a></li>
+    <li><a href="#s3">格式统一</a></li>
+    <li><a href="#s4">质量打分与去污</a></li>
+    <li><a href="#s5">组织与打 bin</a></li>
+    <li><a href="#s6">配比实验</a></li>
+    <li><a href="#s7">已知问题</a></li>
+  </ol>
+</nav>
+<main>
+
+<section id="hero">
+  <div class="kicker">数据方向 · 百度 MEG/AMU 基座模型</div>
+  <h1>预训练数据处理管线</h1>
+  <p class="lead">把爬取语料、Agent 轨迹、在线日志这些形态各异的输入，处理成千亿参数 MoE 能直接 mmap 读取的定长窗口二进制。载体是 Hadoop Streaming MapReduce，二十多个可独立提交的作业。</p>
+  <div class="meta">
+    <span class="tag">规模 <b>百 B token</b></span>
+    <span class="tag">去重耗时 <b>降至 30%</b></span>
+    <span class="tag">新源接入 <b>1天 → 2-3h</b></span>
+    <span class="tag">配比实验 <b>mbpp 31.4 → 39.0</b></span>
+  </div>
+</section>
+
+<section id="s1">
+  <div class="kicker">01 — 概览</div>
+  <h2>我在这条管线上做的五件事</h2>
+  <div class="tw"><table>
+    <thead><tr><th>做了什么</th><th>为什么</th><th>收益</th><th>角色</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><b>文档级近重复去重</b><br><span style="color:var(--fg3);font-size:12px">MinHash + LSH + 连通分量，六阶段</span></td>
+        <td>近似重复无法用 hash 去掉。重复数据会悄悄改变实际配比，还浪费最贵的训练算力</td>
+        <td class="num">耗时降至 30%</td>
+        <td><span class="own me">主导</span></td>
+      </tr>
+      <tr>
+        <td><b>数据统一格式化</b><br><span style="color:var(--fg3);font-size:12px">YAML 配置 + 一份数据契约</span></td>
+        <td>10+ 数据源各写一套脚本，接一个要一天；二十多个作业无法自由组合</td>
+        <td class="num">1天 → 2-3h<br>维护成本 -70%</td>
+        <td><span class="own me">主导</span></td>
+      </tr>
+      <tr>
+        <td><b>数据算子库</b><br><span style="color:var(--fg3);font-size:12px">10+ stage：清洗 / 打分 / 分类 / 组织</span></td>
+        <td>每次需要一个新处理步骤就从头写，没有统一的提交模板和统计口径</td>
+        <td class="num">成为团队基线</td>
+        <td><span class="own me">从零搭建</span></td>
+      </tr>
+      <tr>
+        <td><b>中训练配比实验</b><br><span style="color:var(--fg3);font-size:12px">19 组正交对照</span></td>
+        <td>配比、课程顺序这类选择没有先验答案，靠讨论收敛不了</td>
+        <td class="num">benchmark +2~5%<br>mbpp 31.4 → 39.0</td>
+        <td><span class="own me">承担</span></td>
+      </tr>
+      <tr>
+        <td><b>装箱策略与对照实验</b><br><span style="color:var(--fg3);font-size:12px">Best-fit Packing，及与 seamless packing 的三组对照</span></td>
+        <td>定长窗口如果一条文档一个样本，padding 会吃掉大半算力；而装箱策略同时改变算力利用率和上下文结构，只能跑对照才知道哪个好</td>
+        <td class="num">填充率 54.8% → 92.3%<br>结论：不采用 seamless</td>
+        <td><span class="own me">主导</span></td>
+      </tr>
+    </tbody>
+  </table></div>
+  <p class="note">这几件事是一条闭环：格式统一让数据进得来，去重和算子决定它干不干净，装箱决定算力有没有浪费，配比实验用训练结果反过来验证前面的策略对不对。</p>
+</section>
+<section id="s2">
+  <div class="kicker">02 — 主线一</div>
+  <h2>文档级近重复去重 <span class="own me">主导 · 从零</span></h2>
+
+  <div class="hw">
+    <div><span class="l">怎么做</span><div>
+      <p>六个 MapReduce 阶段：文档切 n-gram 算 <strong>400 个 MinHash</strong> 得到签名，签名切成 <strong>20 个 band</strong> 做 LSH 分桶，同桶内两两算 Jaccard（阈值 0.8）找出重复对，再用标签传播求连通分量把重复对聚成簇，每簇取一条作代表。单作业并发 5000。</p>
+    </div></div>
+    <div class="why"><span class="l">为什么</span><div>
+      <p>完全相同的文档用 hash 就能去掉，但语料里大量是<strong>近似重复</strong> —— 同一篇新闻被十几个站转载、改了标题和排版。这种必须算文本相似度，而 MinHash + LSH 是能在百 B 规模上做到这件事的标准解法。</p>
+      <p>必须做的原因：重复数据让模型在同一批内容上反复过拟合，等于悄悄改了配比 —— 你以为按 5% 采样的领域，因为重复度高实际变成了 15%。</p>
+    </div></div>
+    <div class="gain"><span class="l">收益</span><div>
+      <p>能稳定处理<b>百 B token</b> 量级语料池。改成分领域局部去重后<b>整体耗时降至原方案的 30%</b>；版本感知增量去重让新交付批次<b>不必重跑历史全量</b>。</p>
+    </div></div>
+  </div>
+
+  <h3><span class="n">2.1</span>一个具体 case：热点桶怎么拖死整个作业，以及怎么修</h3>
+  <p>算法本身不难，难点全在分布式工程上。下面这个演示是我遇到的最典型的一次问题，也是这套系统里我花时间最多的地方。为了看得清，文档数缩小到 14 篇，实际是百万量级。</p>
+
+  <div class="demo">
+    <div class="dhead">
+      <span class="dt">LSH 分桶的数据倾斜与热点切分</span>
+      <span class="dn" id="dstep">1 / 7</span>
+    </div>
+    <div class="dscroll"><div class="stage" id="stg"></div></div>
+    <div class="dcap" id="dcap"></div>
+    <div class="dctl">
+      <button id="bprev">← 上一步</button>
+      <button id="bplay" class="pv">▶ 自动播放</button>
+      <button id="bnext">下一步 →</button>
+      <div class="dots" id="ddots"></div>
+    </div>
+  </div>
+
+  <h3><span class="n">2.2</span>三个工程难点</h3>
+  <div class="tw"><table>
+    <thead><tr><th>难点</th><th>怎么做</th><th>为什么这样</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><b>数据倾斜</b></td>
+        <td>加一个只算签名、不带正文的预扫阶段，把出现 ≥200 次的签名记成热点名单；正式分桶时只对热点签名追加子桶后缀，切成 10 份</td>
+        <td>对所有桶都加随机后缀会破坏 LSH 正确性 —— 同签名文档被分开就找不到重复对了。<b>只切热点是精度和性能的折中</b>，预扫本身几乎零成本，因为不搬正文</td>
+      </tr>
+      <tr>
+        <td><b>算力</b></td>
+        <td>桶内比较前先做长度比剪枝：<code>短 × 10 &lt; 长</code> 直接跳过这一对。桶大小 &gt;500 采样到 200，&gt;5000 整桶丢弃</td>
+        <td>长度比剪枝<b>不损失精度</b>——一篇 500 字和一篇 5 万字的文档 Jaccard 不可能到 0.8。采样和丢桶是<b>主动接受的精度损失</b>：超大桶去重收益极低、成本极高</td>
+      </tr>
+      <tr>
+        <td><b>内存</b></td>
+        <td>行频统计的 reducer 在计数超过阈值的那一刻，把已缓存的一次性吐出，之后来的直接流式输出。token 缓存设 1 亿上限</td>
+        <td>热门行会出现几百万次，缓存下来直接把 reducer 打爆。<b>分布式作业的内存问题几乎都不是总量太大，而是某个 key 的量远超预期</b>，解法是找不需要全量在内存里的等价写法</td>
+      </tr>
+      <tr>
+        <td><b>增量</b></td>
+        <td>每条数据带交付批次号。取代表时若一个簇里<b>任何成员的批次不属于当期</b>，整簇不输出</td>
+        <td>语料是持续交付的，每次都和历史全量重跑，成本随时间线性增长。去重的语义是"这批内容出现过没有"，历史上出现过任意一条，新来的整簇就都是重复的</td>
+      </tr>
+    </tbody>
+  </table></div>
+
+  <h3><span class="n">2.3</span>收益最大的一个决策：从全局去重改成分领域局部去重</h3>
+  <div class="hw">
+    <div><span class="l">怎么做</span><div>
+      <p>先用领域分类算子给数据打领域标签，再<strong>按领域分别去重</strong>，而不是把所有语料放在一起算。</p>
+    </div></div>
+    <div class="why"><span class="l">为什么</span><div>
+      <p>我重新检查了一个假设：跨领域的近似重复到底有多少？<strong>一篇医学论文和一段代码不可能是近似重复。</strong>真正的重复几乎全部发生在同领域内部。</p>
+      <p>也就是说全局去重花了大量算力去比较<strong>先验上就不可能重复</strong>的文档对。而桶内是 O(n²)，把 n 切成 k 份，成本降到约 1/k。</p>
+    </div></div>
+    <div class="gain"><span class="l">收益</span><div>
+      <p><b>耗时降至原方案的 30%</b>，倾斜也明显缓解 —— 热点内容天然集中在少数领域，切开后不再互相影响。代价是会漏掉跨领域重复对，抽样确认占比很低。</p>
+    </div></div>
+  </div>
+  <p class="note">这件事我一开始也是往优化实现的方向找：换更快的哈希、调并发、加缓存。真正有数量级收益的是重新审视问题边界 —— 在 O(n²) 的算法上，减少输入规模比优化常数因子有效得多。</p>
+</section>
+<section id="s3">
+  <div class="kicker">03 — 主线二</div>
+  <h2>数据统一格式化 <span class="own me">主导设计</span></h2>
+
+  <div class="hw">
+    <div><span class="l">怎么做</span><div>
+      <p>两件事。一是定义一份用 pydantic 写死的<strong>数据契约</strong>，约定进入管线的数据必须符合它，之后每个阶段只往上加字段、不改结构。二是做一套 <strong>YAML 配置 + 五模块</strong>的接入层，把"接一个新数据源"从写代码变成写配置 —— 配置描述字段映射和格式类型，不描述流程。</p>
+    </div></div>
+    <div class="why"><span class="l">为什么</span><div>
+      <p>当时 10+ 个数据源、6 类文件格式，<strong>每接一个就写一套脚本</strong>：字段名靠猜、路径写死、统计口径各不相同。没人敢改别人的脚本，因为不知道下游依赖了什么。</p>
+      <p>更关键的是二十多个作业要能任意顺序组合。如果每个作业对输入格式的假设都不同，组合就只能靠人记住谁必须在谁之前。有了契约之后，「N 个作业两两兼容」变成「N 个作业各自和契约兼容」—— 从 O(N²) 降到 O(N)。</p>
+    </div></div>
+    <div class="gain"><span class="l">收益</span><div>
+      <p>新数据源上线周期 <b>1 天 → 2-3 小时</b>，脚本维护成本<b>下降约 70%</b>。中训练线、代码线、Agent 线从此各用各的算子序列，不再各自维护一套脚本。</p>
+    </div></div>
+  </div>
+
+  <h3><span class="n">3.1</span>契约里两个刻意的设计</h3>
+  <div class="tw"><table>
+    <thead><tr><th>设计</th><th>为什么</th></tr></thead>
+    <tbody>
+      <tr><td><b>嵌套字段一律序列化成 JSON 字符串</b><br><span style="color:var(--fg3);font-size:12px">读的时候接受 dict / list / 字符串三种形态，写的时候统一成字符串</span></td>
+        <td>MR 的数据流是制表符分隔的文本。嵌套结构在里面传递时，只要某个上游多套或少套一层引号，下游解析就会炸 —— 而且是在跑了两小时之后炸。统一成"永远是一层字符串"后这类问题从根上没有了</td></tr>
+      <tr><td><b>质量分默认 -1 而不是 0</b></td>
+        <td>明确区分"还没评估"和"评估了得 0 分"。如果默认 0，下游按阈值过滤会把所有未评估数据当最低质量全丢掉，而且完全不报错。<b>缺失必须是一个可区分的状态，不能和合法值混在一起</b></td></tr>
+    </tbody>
+  </table></div>
+
+  <h3><span class="n">3.2</span>一个具体的坑：两种 schema，静默丢数据</h3>
+  <p>上游明文数据实际有两套完全不同的结构，我一开始以为只有一套：A 类正文直接在 <code>content</code> 字段里；B 类是对话/轨迹结构，学习目标在 <code>candidates</code> 里，还要把嵌套 list 拍平。</p>
+  <p>我写的抽取函数是这样的：</p>
+<pre><code>text = obj.get(<span class="s">'output'</span>) <span class="n">or</span> obj.get(<span class="s">'response'</span>) <span class="n">or</span> obj.get(<span class="s">'text'</span>)</code></pre>
+  <p>在 A 类上能跑，在 B 类上<strong>全部返回空</strong> → 整批数据被当成空文档跳过 → <strong>作业状态成功，统计全 0</strong>。没有任何报错，因为"取不到正文就跳过"本身是合法逻辑。</p>
+  <p>还有一个相关的坑：同一条轨迹按 segment 切成多条记录，每条都带完整的历史。如果直接统计 <code>prompt</code> 字段，同一个对话轮次会被算几十次 —— token 总量虚高几十倍，而这个数字是要拿去做配比的。</p>
+  <p class="note">应对是写了个字段体检工具，对可能承载正文的六个字段分别统计 exists / has_value / empty，先跑一遍看分布再决定抽取逻辑。这件事之后我不再用 <code>a or b or c</code> 这种兜底式取值 —— 它把"结构不符合预期"和"这条确实没正文"压成了同一个结果。现在的做法是先判别 schema 类型再走对应分支，取不到就显式计数报错。</p>
+</section>
+
+<section id="s4">
+  <div class="kicker">04 — 主线三</div>
+  <h2>质量打分与评测集去污 <span class="own me">从零搭建</span></h2>
+  <p class="lead">算子库一共 10+ 个 stage。这里挑三个说明取舍的：行级去重、质量打分的工程化、评测集去污。</p>
+
+  <h3><span class="n">4.1</span>算子库全貌</h3>
+  <div class="tw"><table>
+    <thead><tr><th>职能</th><th>算子</th><th>解决什么</th></tr></thead>
+    <tbody>
+      <tr><td rowspan="2" style="color:var(--e)">清洗</td><td class="m">行级模板行剔除</td><td>跨文档高频出现的样板行（版权、导航、"登录后查看"）</td></tr>
+      <tr><td class="m">控制符污染扫描</td><td>正文混入 tokenizer 控制符，训练时会破坏对话结构</td></tr>
+      <tr><td rowspan="2" style="color:var(--a)">去重去污</td><td class="m">文档级近重复去重</td><td>见 <a class="ix" href="#s2">第 2 节</a></td></tr>
+      <tr><td class="m">评测集去污</td><td>训练集混入评测题原文，评估分虚高</td></tr>
+      <tr><td rowspan="3" style="color:var(--d)">打分</td><td class="m">中英四维质量打分</td><td>说明性 / 干净度 / 教育价值 / 理工属性</td></tr>
+      <tr><td class="m">数学质量打分</td><td>回归模型打分，供下游按分位数切分</td></tr>
+      <tr><td class="m">代码质量过滤</td><td>唯一会真正删数据的打标算子</td></tr>
+      <tr><td rowspan="2" style="color:var(--b)">分类</td><td class="m">领域分类</td><td>五类领域 —— 这个标签是分领域去重的前提</td></tr>
+      <tr><td class="m">语种识别</td><td>滑窗投票，支持判定混合语种</td></tr>
+      <tr><td rowspan="4" style="color:var(--c)">组织</td><td class="m">全局 shuffle</td><td>见 <a class="ix" href="#s5">5.1</a></td></tr>
+      <tr><td class="m">长度 / token 分桶</td><td>为定长窗口打包做准备，减少 padding 浪费</td></tr>
+      <tr><td class="m">分位数等量分组</td><td>配比实验的基础设施</td></tr>
+      <tr><td class="m">代码 FIM 变换</td><td>训练模型的中段填充能力</td></tr>
+    </tbody>
+  </table></div>
+  <h3><span class="n">4.2</span>行级去重：文档级去重看不见的那一类重复</h3>
+  <div class="hw">
+    <div><span class="l">怎么做</span><div>
+      <p>两阶段：先统计每行文本的跨文档出现次数，超过 <strong>6 次</strong>判为模板行；再回到原文档删掉这些行。</p>
+    </div></div>
+    <div class="why"><span class="l">为什么</span><div>
+      <p>「上一页 / 下一页」「版权所有」这类模板行有个特点：<strong>从文档级看两篇文章完全不重复</strong>（正文各不相同），但这些行本身在语料里出现了几百万次。文档级去重对它完全无效，必须单独做一层。</p>
+    </div></div>
+    <div class="gain"><span class="l">收益</span><div>
+      <p>去掉了文档级去重和质量打分都覆盖不到的一类噪声。</p>
+    </div></div>
+  </div>
+  <p>两个需要判断的地方：<strong>哪些行不该参与统计</strong> —— 长度 ≤1、纯括号分号、Markdown 标题、LaTeX 环境、HTML 标签行，这些天然会重复但它们是有效内容的结构；代码类数据整个跳过，因为 <code>import os</code> 重复几百万次是完全正常的。以及<strong>被判掉的数据不能直接删</strong>，后面要统计过滤量、可能要回捞，所以把标记打在行首带着走，下游打分算子识别到就原样透传、不进模型推理。</p>
+
+  <h3><span class="n">4.3</span>质量打分模型：从训练到跑满全量数据 <span class="own me">主导</span></h3>
+  <p>四个维度共用一个双头模型，其中三个维度走回归头，理工属性那一维走分类头取正类概率 —— 这种"看起来对称实际不对称"的地方最容易看漏，我在代码里单独注释了。模型训完之后真正花时间的是让它在几千个 worker 上稳定跑完 TB 级数据，三个工程决定：</p>
+  <ul>
+    <li><strong>CPU 推理、在 map 阶段做、reduce 数设 0。</strong>集群给的是 CPU 队列，模型权重跟运行时一起打包分发。打分是纯逐条映射没有聚合需求，所以不需要 reduce —— 这个决定的价值见 <a class="ix" href="#s5">5.6</a>。</li>
+    <li><strong>同一份代码里有两种读法。</strong>四个维度共用一个双头模型，其中三个走回归头，理工属性那一维走分类头取正类概率。这种"看起来对称实际不对称"最容易看漏。</li>
+    <li><strong>失败容忍度按算子设定，不统一配。</strong>打分算子可以容忍百分之几的失败（少几条分数不影响配比），但<strong>分桶算子必须是 0</strong> —— 分桶丢数据后面所有配比都错，而且极难发现。</li>
+  </ul>
+
+  <h3><span class="n">4.4</span>评测集去污</h3>
+  <div class="hw">
+    <div><span class="l">怎么做</span><div>
+      <p>给每个 benchmark 的题干建<strong>字符级 13-gram 倒排索引</strong>，训练数据过一遍索引算重合度。归一化时做 NFKC、转小写、<strong>去掉所有空白字符</strong>。建了三套索引覆盖 26 个 benchmark。</p>
+    </div></div>
+    <div class="why"><span class="l">为什么</span><div>
+      <p>训练集混进评测题原文，评测分就虚高。这件事的严重性在于它污染的是<strong>决策依据</strong> —— 我们正是靠 benchmark 分数判断数据策略有没有效果（见 <a class="ix" href="#s6">第 6 节</a>）。分数不可信，前面所有结论都不可信。</p>
+      <p>关键取舍是<strong>用 containment 而不是 Jaccard 作主判据</strong>。Jaccard 的分母是并集，而训练文档往往比题干长几十倍 —— 一道题完整出现在一篇长文里，Jaccard 也只有 0.02，会被分母彻底稀释。containment 的分母只有题干的 n-gram 数，它问的是"这道题有多少比例被覆盖了"，这才是泄漏的定义。</p>
+      <p>字符级而非词级，是为了不依赖分词器、跨语言可用。</p>
+    </div></div>
+    <div class="gain"><span class="l">收益</span><div>
+      <p>评估分数变得可信。命中的数据隔离存放而不直接删，保留复核能力；<b>未命中的数据不加任何字段、原样透传</b> —— 去污算子对绝大多数数据必须完全无痕。</p>
+    </div></div>
+  </div>
+  <p class="note">一个具体的坑：有一类业务数据的用户输入是 7000+ 字符的固定模板，<strong>样本之间 97.7% 的内容是相同前缀</strong>，直接匹配每条都命中大量 n-gram，全是噪声。所以这类数据要单独指定只取模板里真正的查询部分。索引和判定逻辑都是标准的，真正需要判断的是"这批数据里哪一段才是有意义的内容"，这个只能靠看数据。</p></section>
+<section id="s5">
+  <div class="kicker">05 — 组织与打包</div>
+  <h2>数据组织与打 bin</h2>
+
+  <h3><span class="n">5.1</span>shuffle 为什么要做两次</h3>
+  <p>朴素做法是 mapper 给每行打随机 key，靠框架 shuffle 把同一文件的行分散到不同 reducer。<strong>但这样不够</strong> —— MR 的 reducer 收到数据后是按 key 排好序的，同一个 reducer 里相邻两行 key 相近，来源分布仍有残留结构。所以 reducer 内要再攒一个 1 万行的 buffer 做二次打乱。</p>
+  <p class="note">这里的教训是「用了随机数」不等于「结果是随机的」，要看清框架在中间做了什么。</p>
+
+  <h3><span class="n">5.2</span>等量分组：配比实验的基础设施</h3>
+  <div class="hw">
+    <div><span class="l">怎么做</span><div>
+      <p>用 <code>(质量分, tie_breaker)</code> 复合键代替单一分数切分，其中 tie_breaker 是<strong>数据 ID 的哈希映射到 [0,1)</strong>。采样定边界那一步用<strong>按行号取模</strong>而不是随机采样。</p>
+    </div></div>
+    <div class="why"><span class="l">为什么</span><div>
+      <p>要按质量分把数据切成 N 组、每组行数严格一致，这样配比实验才可比。但质量分有<strong>大量同分</strong>，直接按分数切会出现某个分数值上堆了几百万条，切点落上去两边组大小差很远。</p>
+      <p>tie_breaker 用哈希而不用随机数，是因为它是<strong>数据内容的确定性函数</strong> —— 同一条数据永远得到同一个值，既打破平局又保证分组<strong>可复现</strong>，重跑一次结果完全一样。</p>
+    </div></div>
+    <div class="gain"><span class="l">收益</span><div>
+      <p>严格等行数（±1 行）且可复现，直接支撑了后面 19 组配比实验。</p>
+    </div></div>
+  </div>
+  <p class="note">我在好几个地方刻意用确定性哈希替代随机数（分组的 tie_breaker、采样的行号取模、去重的文档 ID），原因是数据实验的结论要能被复查。如果分组是随机的，「换了配比之后 benchmark 涨了 2%」这个结论里有多少来自配比、多少来自这次恰好抽到了更好的数据，就永远说不清。</p>
+
+  <h3><span class="n">5.3</span>装箱：把定长窗口填满 <span class="own me">主导</span></h3>
+  <p>训练要求定长窗口。朴素做法是一条文档一个样本、不够就补 padding，但短文本一多，padding 会吃掉大半算力 —— 那些 padding 占的是真实的显存和 FLOPs。<strong>Best-fit Packing</strong> 把多条文档装进同一个窗口，像装箱问题一样求填充率最大，同时尽量不切断文档。</p>
+
+  <div class="demo">
+    <div class="dhead">
+      <span class="dt">Best-fit Packing 装箱过程</span>
+      <span class="dn" id="p_step">1 / 6</span>
+    </div>
+    <div class="legend">
+      <span><i style="background:repeating-linear-gradient(45deg,rgba(255,255,255,.1) 0 4px,transparent 4px 8px);border:1px solid var(--line2)"></i>窗口容量 = 1000 token</span>
+      <span><i style="background:rgba(94,200,216,.3);border:1px solid rgba(94,200,216,.7)"></i>文档</span>
+      <span><i style="background:repeating-linear-gradient(45deg,rgba(232,122,122,.35) 0 4px,rgba(232,122,122,.12) 4px 8px);border:1px solid rgba(232,122,122,.6)"></i>被截断丢弃</span>
+    </div>
+    <div class="dscroll"><div class="stage2" id="stg2"></div></div>
+    <div class="dcap" id="p_cap"></div>
+    <div class="dctl">
+      <button id="p_prev">← 上一步</button>
+      <button id="p_play" class="pv">▶ 自动播放</button>
+      <button id="p_next">下一步 →</button>
+      <div class="dots" id="p_dots"></div>
+    </div>
+  </div>
+
+  <h4>产出的元数据里哪个数字是 KPI</h4>
+  <div class="tw"><table>
+    <thead><tr><th>指标</th><th>怎么看</th></tr></thead>
+    <tbody>
+      <tr><td class="m">fill_rate</td><td><b>这一步唯一的 KPI</b>，等于训练算力的有效利用率</td></tr>
+      <tr><td class="m">padding_tokens</td><td>纯浪费</td></tr>
+      <tr><td class="m">dropped_docs</td><td>没进任何箱子的，纯损失，要盯</td></tr>
+      <tr><td class="m">truncation_tokens</td><td>截断掉的，是损失但换来填充率，属于权衡</td></tr>
+      <tr><td class="m">output_sequences</td><td><b>=0 说明字段名配错了</b>，最常见的静默失败</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3><span class="n">5.4</span>BFP 与 Seamless Packing 的对照实验 <span class="own me">主导</span></h3>
+
+  <div class="hw">
+    <div><span class="l">怎么做</span><div>
+      <p>三组对照，同一个热启模型、同一份配比（中文 35% / 英文 35% / 数学 10% / 代码 10% / 搜索 10%）、同样跑到 <strong>12000 step</strong>，只改装箱策略：</p>
+      <ul>
+        <li><strong>对照组</strong>：全量用 BFP</li>
+        <li><strong>实验组一</strong>：全量换成 seamless packing</li>
+        <li><strong>实验组二</strong>：中文、英文、搜索用 seamless packing，<strong>数学和代码保持 BFP</strong></li>
+      </ul>
+    </div></div>
+    <div class="why"><span class="l">为什么</span><div>
+      <p>BFP 的目标是<strong>用组合优化尽量减少截断</strong>，让文档完整待在一个窗口里，代价是会留下填不满的空隙。Seamless packing 针对的是另一个基线 —— "把文本全部拼接起来再按定长切开"这种默认做法，它的目标是<strong>更好地保留上下文</strong>。两者优化的目标函数不同。</p>
+      <p>哪一种对效果更好，没法从原理上推断出来 —— 因为装箱策略同时改变了两件事：算力利用率，和模型看到的上下文结构。所以只能跑对照。</p>
+      <p>实验组二的假设是：如果 seamless packing 主要伤害的是数学和代码（这两类数据对边界最敏感，一道题被切开两半都没意义），那么只在其他领域用它，应该能拿到好处而避开代价。</p>
+    </div></div>
+    <div class="gain"><span class="l">结论</span><div>
+      <p><b>BFP 赢。</b>整体均值 <b>0.6419</b> vs seamless 的 0.6359 vs 混合策略的 0.6323，validation PPL 也是 BFP 更低（4.639 vs 4.718）。</p>
+      <p>更关键的是<b>实验组二的假设没有成立</b> —— 只在非数学代码上用 seamless packing，数学代码确实回收了一部分（mbpp 0.442→0.456），但 bbh 反而掉到三组最低，整体均值是三组里最差的。<b>结论是不采用 seamless packing。</b></p>
+    </div></div>
+  </div>
+
+  <h4>跑分明细（12000 step）</h4>
+  <div class="tw"><table>
+    <thead><tr><th>benchmark</th><th class="num">BFP<br>（对照组）</th><th class="num">Seamless<br>（全量）</th><th class="num">Seamless<br>（非数学代码）</th><th>差异</th></tr></thead>
+    <tbody>
+      <tr><td class="m">mmlu_acc</td><td class="num">0.7030</td><td class="num" style="color:var(--d)">0.7102</td><td class="num">0.7061</td><td style="color:var(--d)">seamless +0.72pt</td></tr>
+      <tr><td class="m">bbh_cot_fewshot_em</td><td class="num">0.6006</td><td class="num" style="color:var(--d)">0.6148</td><td class="num" style="color:var(--e)">0.5865</td><td style="color:var(--d)">seamless +1.42pt</td></tr>
+      <tr><td class="m">piqa_acc</td><td class="num">0.8030</td><td class="num" style="color:var(--d)">0.8090</td><td class="num">0.8060</td><td style="color:var(--d)">seamless +0.60pt</td></tr>
+      <tr><td class="m">hellaswag_acc</td><td class="num">0.6020</td><td class="num">0.6020</td><td class="num">0.5980</td><td style="color:var(--fg3)">持平</td></tr>
+      <tr><td class="m">drop_f1</td><td class="num">0.6063</td><td class="num">0.6060</td><td class="num">0.5965</td><td style="color:var(--fg3)">持平</td></tr>
+      <tr><td class="m">ceval-valid_acc</td><td class="num">0.7622</td><td class="num">0.7622</td><td class="num">0.7531</td><td style="color:var(--fg3)">持平</td></tr>
+      <tr><td class="m">triviaqa_em</td><td class="num" style="color:var(--d)">0.5930</td><td class="num">0.5870</td><td class="num">0.5780</td><td style="color:var(--e)">seamless −0.60pt</td></tr>
+      <tr><td class="m">race_acc</td><td class="num" style="color:var(--d)">0.4760</td><td class="num">0.4690</td><td class="num">0.4600</td><td style="color:var(--e)">seamless −0.70pt</td></tr>
+      <tr><td class="m">cmmlu_acc</td><td class="num">0.7513</td><td class="num" style="color:var(--e)">0.7379</td><td class="num" style="color:var(--d)">0.7575</td><td style="color:var(--e)">seamless −1.34pt</td></tr>
+      <tr><td class="m">gsm8k_em</td><td class="num" style="color:var(--d)">0.6800</td><td class="num" style="color:var(--e)">0.6550</td><td class="num">0.6580</td><td style="color:var(--e)"><b>seamless −2.50pt</b></td></tr>
+      <tr><td class="m">mbpp_pass@1</td><td class="num" style="color:var(--d)">0.4840</td><td class="num" style="color:var(--e)">0.4420</td><td class="num">0.4560</td><td style="color:var(--e)"><b>seamless −4.20pt</b></td></tr>
+      <tr style="background:rgba(255,255,255,.03)"><td class="m"><b>整体均值</b><br><span style="color:var(--fg3);font-size:11px">11 项算术平均</span></td><td class="num" style="color:var(--d)"><b>0.6419</b></td><td class="num">0.6359</td><td class="num">0.6323</td><td style="color:var(--d)"><b>BFP 最优</b></td></tr>
+      <tr style="background:rgba(255,255,255,.03)"><td class="m"><b>validation PPL</b></td><td class="num" style="color:var(--d)"><b>4.6391</b></td><td class="num">4.7179</td><td class="num">—</td><td style="color:var(--d)"><b>BFP 更低</b></td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">读这张表我认为该注意两点。一是<strong>不能只看均值</strong>：seamless 在推理类（bbh +1.42、mmlu +0.72）上确实更好，输在数学和代码上（gsm8k −2.5、mbpp −4.2），而后者的跌幅大到能把均值拉翻。二是<strong>混合策略反直觉</strong>——按"哪里受损就在哪里保留 BFP"的思路配出来的实验组二，整体反而最差，说明装箱策略的影响不是按领域可加的。另外实验组二中途需要断点续训，这一点作为结论的置信度折扣需要说明。</p>
+  <p class="note">还有一个例外要说：Agent 的长推理链数据，我们把策略改成"超出窗口的整条丢弃、不切分"，并关掉截断式二次填充。因为一条推理链切成两半，前半段没有结论、后半段没有前提，两边都没有训练价值。宁可牺牲填充率也要保完整性 —— 同一个指标在不同数据上的优化方向可以是相反的。</p>
+
+  <h3><span class="n">5.5</span>并发 merge <span class="own me">我做的</span></h3>
+  <div class="hw">
+    <div><span class="l">怎么做</span><div>
+      <p>把原来单路流式合并几千个分片，改成<strong>分段并行合并再按段序拼接</strong>。分组按字节数而不是文件数，用二分搜索求"最大分组字节数"的最小值。</p>
+    </div></div>
+    <div class="why"><span class="l">为什么</span><div>
+      <p>单路合并是一条流、一个进程、一块盘，在 TB 级输入上是明确的瓶颈。</p>
+      <p>这类优化风险很高（合并错了就是数据损坏，还不一定看得出来），所以我先确认了它为什么正确，依据只有两条：<strong>① 数据文件是纯字节顺序拼接、无头部无对齐</strong>，所以分段合并再按序拼接逐字节等价于顺序合并；<strong>② 索引里的偏移量是长度数组的前缀和</strong>，合并完长度数组可以整体重算。这两条成立并行才安全 —— 如果文件格式带头部或需要对齐，这个优化就不能做。</p>
+      <p>分组不能按文件数均分，因为实测<strong>某个桶里前 55% 的分片占了 90% 的字节</strong>，按文件数分会让后面的分组早早空转。</p>
+    </div></div>
+    <div class="gain"><span class="l">收益</span><div>
+      <p>把合并从单路串行变成 N 路并行，瓶颈从本地磁盘 IO 转移回可扩展的部分。</p>
+    </div></div>
+  </div>
+  <h4>三道机械约束</h4>
+  <div class="tw"><table>
+    <thead><tr><th>约束</th><th>为什么必须有</th></tr></thead>
+    <tbody>
+      <tr><td><b>分组指纹变了就拒绝续跑</b><br><span style="color:var(--fg3);font-size:12px">指纹 = 并发数 + 分片清单哈希</span></td>
+        <td>分组边界一变，同一批分片可能被算进两个组（数据重复）或谁都不覆盖（数据丢失）。<b>而最后的字节数交叉校验查不出来</b> —— 两边都出自同一批中间产物，自己和自己对账永远是对的。这是我做这个优化时最担心的失败模式</td></tr>
+      <tr><td><b>出错时整个分片丢弃，不能跳单行</b></td>
+        <td>几十路并发下会出现流截断和坏行，但单独跳过一个坏行会让后续所有索引偏移全部错位。所以要回退这个分片已写入的全部字节，记账，并把内部编号反映射成原始文件名便于定位</td></tr>
+      <tr><td><b>先记账再删中间文件</b></td>
+        <td>边拼接边删让磁盘峰值 = 全量 + 单个最大中间文件而不是 2 倍。但顺序反了的话，中途崩溃会导致文件已删、记录没写，无法续跑</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">另外合并前加了磁盘预检：按输入体积估算峰值占用和实际可用空间比，不足就列出可选方案后直接中止，而不是跑到 90% 才 No space left —— 后者会浪费掉前面几小时的成果。</p>
+
+  <h3><span class="n">5.6</span>两个反复用到的性能判断</h3>
+  <div class="tw"><table>
+    <thead><tr><th>判断</th><th>依据</th></tr></thead>
+    <tbody>
+      <tr><td><b>不做聚合的 reducer 就把 reduce 数设 0</b></td>
+        <td>去污算子早期用 reducer 把输出前缀转成文件后缀，逻辑上没问题，但意味着<b>全量 TB 级数据要完整走一遍「map 输出 → 落盘 → 跨节点拉取 → reduce 输入」</b>。这正是当时某次作业卡在 reduce 99% 出现拉取失败的根因，而表面现象只是"作业很慢、偶发失败"。<br>这条管线里有 10 个算子是 map-only 的。代价是输出文件数等于 map 数、没法控制分片粒度</td></tr>
+      <tr><td><b>统计量不进 shuffle</b></td>
+        <td>在 mapper 本地用字典累加，任务结束时才输出，每个 mapper 最多吐十几行。做 token 分布直方图时，7.9 TiB 的输入 shuffle 耗时可以忽略。同理，统计作业只输出 <code>桶名\ttoken数</code>，正文根本不进 shuffle</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">这两条其实是同一件事：在分布式作业里，数据移动的成本远高于计算成本。看一个作业该怎么优化，我现在先问「有多少数据在网络上跑」，而不是「哪段代码慢」。</p>
+</section>
+<section id="s6">
+  <div class="kicker">06 — 主线四</div>
+  <h2>中训练配比实验 <span class="own me">主导</span></h2>
+
+  <div class="hw">
+    <div><span class="l">怎么做</span><div>
+      <p>在千亿参数 MoE 上（FP8、128K 上下文、TP/PP/CP/EP 混合并行）做 <strong>19 组正交对照实验</strong>，变量是领域配比、语言配比、质量分层加权、课程学习顺序。所有组的 token 总量严格相同，热启模型、超参、teacher 全部一致，只改一个变量。</p>
+      <p>关键 step 上<strong>每个配置跑 3 次评估取平均</strong>，并同时看 benchmark 和分领域 validation PPL 两套指标。</p>
+    </div></div>
+    <div class="why"><span class="l">为什么</span><div>
+      <p>数据策略里有大量说不清对错的选择：代码该占多少？自然科学工程提上去会不会挤掉别的？多语言加 5% 还是 0.5%？这些没有先验答案，靠讨论收敛不了，唯一可靠的判据是在真实训练上做对照。</p>
+      <p>门槛不在想法而在基础设施 —— 要能做到"两组数据除了配比之外条件完全相同"才谈得上对照。这就是前面做等量分组、确定性哈希、可复现采样的原因，<strong>它们不是为了工程优雅，是为了这一步能成立</strong>。</p>
+    </div></div>
+    <div class="gain"><span class="l">收益</span><div>
+      <p>同等 token 规模下核心 benchmark <b>综合提升 2-5%</b>，其中 mbpp pass@1 <b>31.4% → 39.0%</b>。确立多语言语料 <b>95:5</b> 的最优采样配比，成为团队默认配置。</p>
+    </div></div>
+  </div>
+
+  <h3><span class="n">6.1</span>领域配比：四组怎么设计的</h3>
+  <p>基线是溯源配比。三个实验组围绕同一个假设展开 —— <strong>提高代码与自然科学工程的占比，压缩通识类</strong> —— 但压缩幅度和加权对象各不相同，构成一组正交设计：</p>
+  <div class="tw"><table>
+    <thead><tr><th>组</th><th class="num">数学科学</th><th class="num">代码与编程</th><th class="num">人文社会科学</th><th class="num">自然科学与工程</th><th class="num">综合应用与通用知识</th></tr></thead>
+    <tbody>
+      <tr><td><b>对照组</b><span style="color:var(--fg3);font-size:11.5px">（基线）</span></td><td class="num">10%</td><td class="num">10%</td><td class="num">25%</td><td class="num">10%</td><td class="num">45%</td></tr>
+      <tr><td><b>配比 A</b></td><td class="num">10%</td><td class="num" style="color:var(--d)">20%</td><td class="num">20%</td><td class="num" style="color:var(--d)">30%</td><td class="num" style="color:var(--e)">20%</td></tr>
+      <tr><td><b>配比 B</b></td><td class="num">10%</td><td class="num" style="color:var(--d)">20%</td><td class="num">20%</td><td class="num" style="color:var(--d)">20%</td><td class="num" style="color:var(--e)">30%</td></tr>
+      <tr><td><b>配比 C</b></td><td class="num">10%</td><td class="num">10%</td><td class="num">20%</td><td class="num" style="color:var(--d)">30%</td><td class="num" style="color:var(--e)">30%</td></tr>
+    </tbody>
+  </table></div>
+  <p>三组的差异刚好把两个变量分开：配比 A 和 B 的代码占比相同、自科占比不同（30% vs 20%）；配比 B 和 C 的自科变化方向相反而代码不同。这样如果结果有差异，能归因到具体是哪个领域在起作用。</p>
+
+  <h3><span class="n">6.2</span>结果：一个必须讲的现象 —— 结论会随 step 翻转</h3>
+  <div class="chart">
+    <svg width="640" height="196" viewBox="0 0 640 196" role="img" aria-label="四组配比的 validation PPL 随训练步数变化">
+      <line class="gl" x1="62" y1="152.1" x2="596" y2="152.1"/><text x="26" y="155">4.63</text>
+      <line class="gl" x1="62" y1="125.5" x2="596" y2="125.5"/><text x="26" y="128.5">4.64</text>
+      <line class="gl" x1="62" y1="99.0"  x2="596" y2="99.0"/><text x="26" y="102">4.65</text>
+      <line class="gl" x1="62" y1="72.4"  x2="596" y2="72.4"/><text x="26" y="75.4">4.66</text>
+      <line class="gl" x1="62" y1="45.9"  x2="596" y2="45.9"/><text x="26" y="48.9">4.67</text>
+      <line class="ax" x1="62" y1="22" x2="62" y2="172"/>
+      <line class="ax" x1="62" y1="172" x2="596" y2="172"/>
+      <text x="52" y="34" text-anchor="end" style="fill:#5d6679">PPL</text>
+      <text x="62" y="186" text-anchor="middle">4k</text><text x="207.6" y="186" text-anchor="middle">7k</text>
+      <text x="353.3" y="186" text-anchor="middle">10k</text><text x="450.4" y="186" text-anchor="middle">12k</text>
+      <text x="596" y="186" text-anchor="middle">15k</text>
+      <text x="329" y="196" text-anchor="middle" style="fill:#5d6679">训练步数 · 越低越好</text>
+      <polyline style="stroke:#e39a5c" points="62.0,75.9 207.6,138.3 353.3,129.2 450.4,148.9 596.0,147.0"/>
+      <polyline style="stroke:#5ec8d8" points="62.0,52.8 207.6,57.0 353.3,89.2 450.4,104.3 596.0,96.9"/>
+      <polyline style="stroke:#6ee7a8" points="62.0,95.8 207.6,127.1 353.3,160.3 450.4,115.7 596.0,115.4"/>
+      <polyline style="stroke:#a78bfa" points="62.0,60.0 207.6,50.9 353.3,122.1 450.4,31.3 596.0,133.2"/>
+      <g fill="#e39a5c"><circle cx="62" cy="75.9" r="2.6"/><circle cx="207.6" cy="138.3" r="2.6"/><circle cx="353.3" cy="129.2" r="2.6"/><circle cx="450.4" cy="148.9" r="2.6"/><circle cx="596" cy="147" r="2.6"/></g>
+      <g fill="#5ec8d8"><circle cx="62" cy="52.8" r="2.6"/><circle cx="207.6" cy="57" r="2.6"/><circle cx="353.3" cy="89.2" r="2.6"/><circle cx="450.4" cy="104.3" r="2.6"/><circle cx="596" cy="96.9" r="2.6"/></g>
+      <g fill="#6ee7a8"><circle cx="62" cy="95.8" r="2.6"/><circle cx="207.6" cy="127.1" r="2.6"/><circle cx="353.3" cy="160.3" r="2.6"/><circle cx="450.4" cy="115.7" r="2.6"/><circle cx="596" cy="115.4" r="2.6"/></g>
+      <g fill="#a78bfa"><circle cx="62" cy="60" r="2.6"/><circle cx="207.6" cy="50.9" r="2.6"/><circle cx="353.3" cy="122.1" r="2.6"/><circle cx="450.4" cy="31.3" r="2.6"/><circle cx="596" cy="133.2" r="2.6"/></g>
+    </svg>
+    <div class="clg">
+      <span><i style="background:#e39a5c"></i>对照组（基线）</span>
+      <span><i style="background:#5ec8d8"></i>配比 A</span>
+      <span><i style="background:#6ee7a8"></i>配比 B</span>
+      <span><i style="background:#a78bfa"></i>配比 C</span>
+    </div>
+  </div>
+  <div class="tw"><table>
+    <thead><tr><th>组</th><th class="num">4k</th><th class="num">7k</th><th class="num">10k</th><th class="num">12k</th><th class="num">15k</th><th>走势</th></tr></thead>
+    <tbody>
+      <tr><td><b>对照组</b></td><td class="num">4.6587</td><td class="num" style="color:var(--d)">4.6352</td><td class="num">4.6386</td><td class="num" style="color:var(--d)">4.6312</td><td class="num" style="color:var(--d)"><b>4.6319</b></td><td>起步最差，<b>越到后面越好</b></td></tr>
+      <tr><td><b>配比 A</b></td><td class="num">4.6674</td><td class="num">4.6658</td><td class="num">4.6537</td><td class="num">4.6480</td><td class="num">4.6508</td><td>全程垫底</td></tr>
+      <tr><td><b>配比 B</b></td><td class="num" style="color:var(--d)">4.6512</td><td class="num">4.6394</td><td class="num" style="color:var(--d)"><b>4.6269</b></td><td class="num">4.6437</td><td class="num">4.6438</td><td><b>10k 时全场最优，之后被反超</b></td></tr>
+      <tr><td><b>配比 C</b></td><td class="num">4.6647</td><td class="num">4.6681</td><td class="num">4.6413</td><td class="num" style="color:var(--e)">4.6755</td><td class="num">4.6371</td><td>震荡最大，不稳定</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>最低 PPL 的归属换了四次</strong>：4k 是配比 B，7k 是对照组，10k 又变成配比 B（4.6269，全场最低），12k 和 15k 回到对照组。如果这组实验只跑到 10k 就下结论，会得出"配比 B 明显更好"，然后把它推到正式训练上 —— 而 15k 的数据说明它并不比基线好。</p>
+  <div class="hw">
+    <div class="gain"><span class="l">结论</span><div>
+      <p>这一组<b>没有采纳任何一个新配比</b>，保持基线。三个实验组都没能稳定超过对照组，配比 A 全程更差，说明<b>把自然科学工程提到 30% 是过头了</b> —— 它挤掉的通识数据对整体 PPL 的贡献比想象中大。</p>
+    </div></div>
+  </div>
+  <p class="note">这件事改变了我做数据实验的方式，有两条：<strong>一是短 step 的结论不能用</strong>，配比这类改动影响的是数据分布的长期效应，几千步的差异里噪声占大头。<strong>二是必须多次评估取平均</strong>，我在关键 step 上每个配置跑 3 次 —— 单次评估的波动量级和组间差异是同一个数量级，不平均根本分不清是真差异还是噪声。</p>
+
+  <h3><span class="n">6.3</span>分领域 PPL 拆解：确认加权是否真的作用到了目标领域</h3>
+  <p>整体 PPL 只告诉你"好了还是差了"，不告诉你"因为什么"。所以每组都拆到领域粒度看。以配比 B 对比基线（10k step，加了 10% 代码、10% 自科）：</p>
+  <div class="tw"><table>
+    <thead><tr><th>领域</th><th class="num">对照组</th><th class="num">配比 B</th><th>是否符合预期</th></tr></thead>
+    <tbody>
+      <tr><td class="m">code</td><td class="num">2.1638</td><td class="num" style="color:var(--d)">2.1576</td><td style="color:var(--d)">✓ 代码占比翻倍，code PPL 确实下降</td></tr>
+      <tr><td class="m">代码与编程（分类口径）</td><td class="num">2.3327</td><td class="num" style="color:var(--d)">2.3251</td><td style="color:var(--d)">✓ 与上一行互相印证</td></tr>
+      <tr><td class="m">math</td><td class="num">3.3919</td><td class="num" style="color:var(--d)">3.3866</td><td>数学占比没变却也降了 —— 说明<b>代码与数学存在正迁移</b></td></tr>
+      <tr><td class="m">人文社会科学</td><td class="num">6.9804</td><td class="num" style="color:var(--d)">6.9678</td><td style="color:var(--e)">✗ 人文被压了 5% 却没变差，<b>反直觉</b></td></tr>
+      <tr><td class="m">exam</td><td class="num">7.2992</td><td class="num" style="color:var(--d)">7.1980</td><td>降幅最大（−0.10），但没有对应的配比变化</td></tr>
+      <tr><td class="m">baike</td><td class="num">6.6484</td><td class="num">6.6490</td><td>持平</td></tr>
+    </tbody>
+  </table></div>
+  <p>这张表里最有价值的是<strong>不符合预期的那两行</strong>。人文被压缩了 5% 反而略好、exam 没被加权却降幅最大，说明<strong>领域占比和该领域的 PPL 不是简单的单调关系</strong> —— 领域之间存在迁移，而我们的领域分类标签本身也有误差，一条数据被标成"综合应用"不代表它对 exam 没有帮助。这也是为什么后面我不再单看整体均值下结论。</p>
+
+  <h3><span class="n">6.4</span>多语言配比：95:5</h3>
+  <p>另一组独立的对照，变量只有一个 —— 多语言数据的占比。做了 <strong>5%</strong> 和 <strong>0.5%</strong> 两档对比基线。结论是 5% 这一档效果最好，也就是<strong>母语语料与多语言语料 95:5</strong>，这个数字后来成了团队的默认采样配比。</p>
+  <p class="note">19 组里大部分是没有显著效果的，包括上面 6.1 那三个配比。这不是失败 —— 排除掉无效变量本身就是结论，它让团队不再在这些方向上反复讨论，也避免了把一个只在 10k step 上看起来好的配比推到正式训练里。训练侧的细节（并行策略、FP8 配置、课程学习的具体调度）我放在训练方向单独讲。</p>
+</section>
+
+<section id="s7">
+  <div class="kicker">07 — 已知问题</div>
+  <h2>我知道的问题，以及该怎么办</h2>
+  <p class="lead">这套系统不干净。下面按我判断的优先级排。</p>
+
+  <h3><span class="n">7.1</span>同一个参数在三个地方写着三个值</h3>
+  <p>去重的 Jaccard 阈值，代码默认值、提交脚本传值、文档写的值<strong>是三个不同的数</strong>，n-gram size 也有类似情况。实际生效的是提交脚本所以结果是对的，但任何人照文档理解这套系统得到的都是错的认知；有人直接调用代码而不走提交脚本，会拿到和线上不一致的结果且不会有任何提示。</p>
+  <p><strong>该怎么办：</strong>把这类参数收敛到单一配置来源，代码不设默认值 —— 拿不到就报错。宁可启动失败，也不要用一个看起来合理的默认值静默跑下去。这和 <a class="ix" href="#s3">3.1</a> 里质量分默认 -1 是同一个原则。</p>
+
+  <h3><span class="n">7.2</span>类型编码在两条路径上语义不一致</h3>
+  <p>二进制索引头部要写一个 dtype 编码，MR 路径和本地路径用了不同的编码表。MR 这条链内部自洽（写和读用同一套假设），但两条路径产出的索引头不一样。</p>
+  <p>目前没出问题，因为训练侧只消费其中一条路径的产物。但这是个定时炸弹：哪天有人切换路径，或训练侧改了解析方式，就会读出错乱的数据 —— 而且大概率不是崩溃，是 loss 变得莫名其妙。<strong>该怎么办：</strong>对照训练侧确认唯一口径。</p>
+
+  <h3><span class="n">7.3</span>其他</h3>
+  <div class="tw"><table>
+    <thead><tr><th>问题</th><th>影响</th></tr></thead>
+    <tbody>
+      <tr><td>某个算子的异常分支调用了未导入的模块</td><td>走到该分支直接抛错。属于低频路径，一直没暴露</td></tr>
+      <tr><td>某个算子往标准输出打了两行调试信息</td><td><b>会混进输出数据流。</b>标准输出是数据通道，日志必须走标准错误 —— 这类问题该被拦在评审阶段</td></tr>
+      <tr><td>部分算子文档命名与代码实现不一致</td><td>只影响可读性，但会浪费下一个人的时间</td></tr>
+      <tr><td>早期算子的运行脚本里有写死的环境路径</td><td>换机器跑不起来。新一代脚本已统一</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3><span class="n">7.4</span>从头再做会改的三件事</h3>
+  <ul>
+    <li><strong>先建体检，再建管线。</strong>字段体检工具是我被静默丢数据坑过之后才写的，但它本该是第一个工具 —— 在不了解一批新数据的结构之前，任何抽取逻辑都是猜的。</li>
+    <li><strong>口径进配置，不进代码。</strong>阈值、桶边界、过滤规则的变化频率远高于逻辑本身，散落在代码默认值和脚本传参里必然漂移成 7.1 那样。</li>
+    <li><strong>统计口径在契约层面定义。</strong>「这批数据多少 token」不同算子给的数可能不一样（算不算 padding、算不算被过滤的）。对不上账时最费时间的不是找 bug，是先搞清两边在算什么。</li>
+  </ul>
+</section>
+
+<footer>
+  <div>预训练数据管线 · 张宇含 · 百度 MEG/AMU 基座模型</div>
+  <div style="margin-top:5px;color:var(--line2)">参数取自实际运行的提交配置。涉及内部集群、账号与存储路径的信息已移除。</div>
+  <div style="margin-top:12px"><a href="../">← 数据方向</a> &nbsp;·&nbsp; <a href="../../">总览</a></div>
+</footer>
+</main>
+</div>
+<script>
+/* ---------- 侧栏高亮 + 进度条 ---------- */
+(function(){
+  var secs=[].slice.call(document.querySelectorAll('section'));
+  var links=[].slice.call(document.querySelectorAll('nav a[href^="#"]'));
+  var prog=document.getElementById('prog');
+  function upd(){
+    var y=scrollY+innerHeight*0.3, cur=secs[0];
+    secs.forEach(function(s){ if(s.offsetTop<=y) cur=s; });
+    links.forEach(function(a){ a.classList.toggle('on',a.getAttribute('href')==='#'+cur.id); });
+    var h=document.body.scrollHeight-innerHeight;
+    prog.style.width=(h>0?scrollY/h*100:0)+'%';
+  }
+  addEventListener('scroll',upd,{passive:true});addEventListener('resize',upd);upd();
+})();
+
+/* ---------- LSH 热点桶演示 ---------- */
+(function(){
+var stg=document.getElementById('stg'); if(!stg) return;
+
+/* 14 篇文档：b=归属桶, g=重复簇, cls=配色 */
+var D=[{b:0,g:0,cls:''}];
+for(var i=0;i<8;i++) D.push({b:1,g:1,cls:'tpl'});
+for(i=0;i<3;i++)     D.push({b:2,g:2,cls:'rep'});
+for(i=0;i<2;i++)     D.push({b:3,g:3,cls:'dup'});
+
+var BN=[{x:20,w:140},{x:180,w:140},{x:340,w:140},{x:500,w:140}];   /* 正常 */
+var BS=[{x:20,w:140},{x:180,w:420},{x:620,w:140},{x:780,w:140}];   /* 切分后 */
+var LBL=['bucket #3','bucket #7','bucket #12','bucket #18'];
+var TOP=150, PAD=14, ROW=22;
+
+/* 建元素 */
+var docs=[],sigs=[],bkts=[],cmps=[],reds=[],divs=[];
+BN.forEach(function(b,k){
+  var e=document.createElement('div'); e.className='bkt';
+  e.style.top=TOP+'px'; e.style.height='200px';
+  e.innerHTML='<span class="bkl">'+LBL[k]+'</span><span class="cmp"></span>';
+  stg.appendChild(e); bkts.push(e); cmps.push(e.querySelector('.cmp'));
+  var r=document.createElement('div'); r.className='red'; r.style.top='40px';
+  r.innerHTML='<div class="rl">reducer '+(k+1)+'</div><div class="rt"><div class="rf"></div></div>';
+  stg.appendChild(r); reds.push(r);
+});
+for(i=0;i<2;i++){var dv=document.createElement('div');dv.className='sdiv';
+  dv.style.top=(TOP+6)+'px';dv.style.height='188px';stg.appendChild(dv);divs.push(dv);}
+D.forEach(function(d,i){
+  var s=document.createElement('div'); s.className='sig'; stg.appendChild(s); sigs.push(s);
+  var e=document.createElement('div'); e.className='doc '+d.cls;
+  e.textContent='doc'+String(i+1).padStart(2,'0'); stg.appendChild(e); docs.push(e);
+});
+var anno=document.createElement('div'); anno.className='anno';
+anno.style.left='20px'; anno.style.top='104px'; stg.appendChild(anno);
+
+/* 位置计算 */
+function idxIn(i){var n=0;for(var k=0;k<i;k++) if(D[k].b===D[i].b) n++;return n;}
+function pos(i,st){
+  if(st<3) return {x:20+i*66,y:30};
+  var b=D[i].b, idx=idxIn(i), B=(st>=6?BS:BN)[b];
+  if(st>=6 && b===1){var sub=Math.min(2,Math.floor(idx/3));
+    return {x:B.x+42+sub*140, y:TOP+PAD+(idx-sub*3)*ROW};}
+  return {x:B.x+42, y:TOP+PAD+idx*ROW};
+}
+/* 每步的文案 */
+var CAP=[
+ ['输入','14 篇文档进入去重作业。其中 <b style="color:#f0a0a0">8 篇是内容几乎相同的样板页面</b>，<b style="color:#e39a5c">3 篇是同一新闻的转载</b>，<b style="color:#c4b0ff">2 篇是一组近重复</b>，1 篇独立。','实际是百万量级，这里缩小到 14 篇便于观察。'],
+ ['算签名','每篇文档切 n-gram，算 400 个 MinHash，得到一个定长签名。','为什么这样：两个签名在相同位置取值一致的比例，约等于两篇文档的 Jaccard 相似度。于是「比较两篇长文档」变成了「比较两个定长签名」。'],
+ ['分带分桶','签名切成 20 个 band，每个 band 的取值作为桶的 key。任意一个 band 相同就落进同一个桶。','为什么这样：只有落进同一个桶的文档才需要精算相似度。这一步把全局 O(n²) 比较缩小成桶内比较。'],
+ ['问题出现','样板页面的签名完全一致，8 篇全落进 bucket #7。桶内要两两比较，<b>28 次全压在单个 reducer 上</b>。','其他 reducer 早就跑完了，作业卡在最后一个任务上不动 —— 不报错，就是不结束。这是 MR 场景最典型的失败模式。'],
+ ['热点预扫','加一个只算签名、不带正文的预扫阶段，把出现次数 ≥200 的签名记进热点名单。','为什么这样：不搬正文，shuffle 量极小，这一步几乎零成本。它让后面的处理从「盲目防御」变成「定向打击」。'],
+ ['只切热点桶','正式分桶时，只对热点名单里的签名追加子桶后缀，把这一个桶切成 3 份。','为什么只切热点：对所有桶都加随机后缀会破坏 LSH 的正确性 —— 同签名文档被分开就找不到重复对了。只切热点桶是精度和性能的折中，而且热点桶里本来就大概率是同一批垃圾。'],
+ ['收益','最大单桶比较次数 <b>28 → 3</b>，各 reducer 负载均衡，作业不再卡尾。之后按重复对求连通分量、每簇取一条代表，14 篇输出 4 篇。','真实作业里这一步的效果是把长尾任务从几小时压回分钟级。这也是整套去重系统里我花时间最多的地方。']
+];
+var CMP_N=['0 对','28 对','3 对','1 对'], CMP_S=['0 对','最多 3 对','3 对','1 对'];
+var ANNO=['','','','8 篇 → <b>28 次</b>两两比较，单点瓶颈','预扫结果：<b>bucket #7</b> 的签名出现 200+ 次，标记为热点','<b>bucket #7</b> 切成 3 个子桶，其余桶不动','连通分量聚簇后 <b>14 篇 → 4 篇</b>代表'];
+
+var st=0, N=7, timer=null;
+var dcap=document.getElementById('dcap'), dstep=document.getElementById('dstep');
+var dots=document.getElementById('ddots');
+for(var k=0;k<N;k++){var t=document.createElement('i');t.dataset.k=k;dots.appendChild(t);}
+var dotEls=[].slice.call(dots.children);
+
+function render(){
+  var s=st+1;                       /* 1..7 */
+  var B=(s>=6?BS:BN);
+  /* 桶 */
+  bkts.forEach(function(e,k){
+    e.classList.toggle('on', s>=3);
+    e.style.left=B[k].x+'px'; e.style.width=B[k].w+'px';
+    e.classList.toggle('hot', s>=4 && s<6 && k===1);
+    e.classList.toggle('split', s>=6 && k===1);
+  });
+  cmps.forEach(function(c,k){
+    c.classList.toggle('on', s>=4);
+    c.textContent=(s>=6?CMP_S:CMP_N)[k];
+    c.classList.toggle('bad', s>=4 && s<6 && k===1);
+    c.classList.toggle('good', s>=6 && k===1);
+  });
+  divs.forEach(function(d,j){ d.classList.toggle('on', s>=6);
+    d.style.left=(BS[1].x+140+j*140)+'px'; });
+  /* reducer */
+  var W=(s>=6)?[100,100,100,100]:[100,12,100,100];
+  reds.forEach(function(r,k){
+    r.classList.toggle('on', s>=4);
+    r.style.left=(B[k].x+4)+'px';
+    r.classList.toggle('stuck', s>=4 && s<6 && k===1);
+    r.querySelector('.rf').style.width=(s>=4?W[k]:0)+'%';
+  });
+  /* 文档 + 签名 */
+  D.forEach(function(d,i){
+    var p=pos(i,s);
+    docs[i].style.transform='translate('+p.x+'px,'+p.y+'px)';
+    sigs[i].style.transform='translate('+p.x+'px,'+(p.y+22)+'px)';
+    sigs[i].classList.toggle('on', s>=2 && s<3);
+    var isRep = (i===0||i===1||i===9||i===12);
+    docs[i].classList.toggle('gone', s>=7 && !isRep);
+    docs[i].classList.toggle('keep', s>=7 && isRep);
+  });
+  anno.innerHTML=ANNO[st];
+  anno.className='anno'+(ANNO[st]?' on':'')+(st===3?' warn':'')+(st>=5?' ok':'');
+  dcap.innerHTML='<div class="ct">'+CAP[st][0]+'</div><p>'+CAP[st][1]+'</p><p class="q">'+CAP[st][2]+'</p>';
+  dstep.textContent=(st+1)+' / '+N;
+  dotEls.forEach(function(e,j){e.classList.toggle('on',j===st)});
+  document.getElementById('bprev').disabled=(st===0);
+  document.getElementById('bnext').disabled=(st===N-1);
+}
+function go(n){ st=Math.max(0,Math.min(N-1,n)); render(); }
+function stop(){ if(timer){clearInterval(timer);timer=null;}
+  document.getElementById('bplay').textContent='▶ 自动播放'; }
+document.getElementById('bprev').onclick=function(){stop();go(st-1)};
+document.getElementById('bnext').onclick=function(){stop();go(st+1)};
+document.getElementById('bplay').onclick=function(){
+  if(timer){stop();return;}
+  if(st===N-1) go(0);
+  this.textContent='❚❚ 暂停';
+  timer=setInterval(function(){ if(st>=N-1){stop();return;} go(st+1); },3400);
+};
+dotEls.forEach(function(e){ e.onclick=function(){stop();go(+this.dataset.k)} });
+render();
+})();
+
+/* ---------- Best-fit Packing 装箱演示 ---------- */
+(function(){
+var stg=document.getElementById('stg2'); if(!stg) return;
+var SC=0.56, BARW=560, X0=70, Y0=96, PITCH=36, CAP=1000;
+
+var P=[{n:'d1',len:620,cls:'c1'},{n:'d2',len:380,cls:'c2'},{n:'d3',len:900,cls:'c3'},
+       {n:'d4',len:240,cls:'c4'},{n:'d5',len:150,cls:'c5'},
+       {n:'d6a',len:1000,cls:'c6'},{n:'d6b',len:400,cls:'c6'}];
+var ORD={d3:'①',d1:'②',d6b:'③',d2:'④',d4:'⑤',d5:'⑥'};
+
+var NAIVE=[{r:0,o:0},{r:1,o:0},{r:2,o:0},{r:3,o:0},{r:4,o:0},{r:5,o:0},null];
+var SPLIT=[{r:0,o:0},{r:1,o:0},{r:2,o:0},{r:3,o:0},{r:4,o:0},{r:5,o:0},{r:6,o:0}];
+var BFP  =[{r:2,o:0},{r:2,o:620},{r:1,o:0},{r:3,o:400},{r:3,o:640},{r:0,o:0},{r:3,o:0}];
+var LAY=[NAIVE,NAIVE,SPLIT,SPLIT,BFP,BFP];
+var NROW=[6,6,7,7,4,4];
+var WL_N=['窗口 1','窗口 2','窗口 3','窗口 4','窗口 5','窗口 6','窗口 7'];
+var WL_B=['整窗','箱 A','箱 B','箱 C','','',''];
+var F_N=[['62%',''],['38%',''],['90%',''],['24%',''],['15%',''],['100% · 截断 −400','lo'],['','']];
+var F_S=[['62%',''],['38%',''],['90%',''],['24%',''],['15%',''],['100%',''],['40%','']];
+var F_B=[['100%','hi'],['90%',''],['100%','hi'],['79%',''],['',''],['',''],['','']];
+var F_B6=[['100%','hi'],['90%',''],['100%','hi'],['100% · 含截断填充','lo'],['',''],['',''],['','']];
+
+/* 建元素 */
+var rows=[],labs=[],fills=[];
+for(var r=0;r<7;r++){
+  var w=document.createElement('div'); w.className='wrow'; w.style.top=(Y0+r*PITCH)+'px'; stg.appendChild(w); rows.push(w);
+  var l=document.createElement('div'); l.className='wlab'; l.style.top=(Y0+r*PITCH)+'px'; stg.appendChild(l); labs.push(l);
+  var f=document.createElement('div'); f.className='wfill'; f.style.top=(Y0+r*PITCH)+'px'; stg.appendChild(f); fills.push(f);
+}
+var tr=document.createElement('div'); tr.className='trunc'; tr.textContent='截断填充 +210'; stg.appendChild(tr);
+var docs=P.map(function(d){var e=document.createElement('div');e.className='pdoc '+d.cls;stg.appendChild(e);return e;});
+var sum=document.createElement('div'); sum.className='sum'; sum.style.top='16px'; stg.appendChild(sum);
+var PC=[
+ ['朴素做法：一条文档一个窗口','6 篇文档，长度从 150 到 1400 token 不等，窗口容量固定 1000。斜纹是空着的 padding。<b style="color:#f5b4b4">d6 有 1400 token，超出窗口，尾部 400 被直接截断丢掉。</b>','这是最直接的做法，也是很多流水线的默认行为。'],
+ ['问题：一半算力花在 padding 上','6 个窗口共 6000 token 容量，真实内容只有 3290，<b style="color:#f5b4b4">填充率 54.8%</b>。','padding 不是免费的占位符 —— 它一样要过 attention、一样占显存和 FLOPs。填充率 54.8% 意味着接近一半的训练算力在算空气。'],
+ ['BFP 第一步：超长文档先切出整数倍','d6 的 1400 token 里，能<b>正好填满整个窗口的那 1000</b> 单独成一箱（100% 填充，不浪费也不截断），只把剩下的 400 尾段拿去参与后面的装箱。','为什么这样：整数倍部分放哪里都是满的，没有优化空间，先摘掉能减少后面组合优化的搜索规模。'],
+ ['BFP 第二步：按尾段长度降序排序','剩下要装的 6 段按长度从大到小排：① 900 ② 620 ③ 400 ④ 380 ⑤ 240 ⑥ 150。','为什么先排序：大块先放。如果先放小块，它们会零散占住多个箱子的空间，大块就再也放不进任何一个箱子，只能新开箱 —— 这是装箱问题里最基本的贪心直觉。'],
+ ['BFP 第三步：每一段放进「装得下且剩余容量最小」的箱','① 900 → 新开箱 A（剩 100）&nbsp; ② 620 → A 装不下，新开箱 B（剩 380）&nbsp; ③ 400 → 新开箱 C（剩 600）&nbsp; <b>④ 380 → A 剩 100 不行，B 剩 380 刚好，C 剩 600 也行 —— 选剩余最小的 B，B 正好装满</b> &nbsp; ⑤ 240 → C（剩 360）&nbsp; ⑥ 150 → C（剩 210）','这就是 best-fit：不是随便找个装得下的，而是找<b>最紧的那个</b>。留大空隙给后面的大块，是让总箱数变少的关键。'],
+ ['结果与权衡','<b>6 个窗口 → 4 个窗口，填充率 54.8% → 92.3%，而且零截断</b> —— d6 的 1400 token 一个没丢，只是分成整窗和尾段两部分。','剩下箱 C 那 210 的空隙还可以开启<b>二次填充</b>：把下一批某篇文档截断一段塞进去，填充率能推到 100%，代价是引入截断。这是个开关，不是默认行为 —— 见下面 Agent 长推理链的例外。']
+];
+var PSUM=['','窗口 6 个 · 容量 6000 · 真实 3290 · <i>填充率 54.8%</i> · <i>截断丢失 400</i>','','按尾段长度降序：① 900 &nbsp; ② 620 &nbsp; ③ 400 &nbsp; ④ 380 &nbsp; ⑤ 240 &nbsp; ⑥ 150','','窗口 <b>4</b> 个 · 容量 4000 · 真实 3690 · <b>填充率 92.3%</b> · <b>截断 0</b>'];
+
+var ps=0, PN=6, ptm=null;
+var pcap=document.getElementById('p_cap'), pstep=document.getElementById('p_step');
+var pdots=document.getElementById('p_dots');
+for(var q=0;q<PN;q++){var t=document.createElement('i');t.dataset.k=q;pdots.appendChild(t);}
+var pdotEls=[].slice.call(pdots.children);
+
+function prender(){
+  var s=ps, lay=LAY[s], nr=NROW[s];
+  var F=(s<2?F_N:(s<4?F_S:(s===5?F_B6:F_B)));
+  var WL=(s<4?WL_N:WL_B);
+  rows.forEach(function(w,r){
+    w.classList.toggle('on', r<nr);
+    w.classList.toggle('full', s>=4 && (r===0||r===2));
+    labs[r].textContent=WL[r]; labs[r].classList.toggle('on', r<nr);
+    fills[r].textContent=F[r][0]; fills[r].className='wfill'+(r<nr&&F[r][0]?' on ':' ')+F[r][1];
+  });
+  P.forEach(function(d,i){
+    var g=lay[i], e=docs[i];
+    e.textContent=(s===3&&ORD[d.n]?ORD[d.n]+' '+d.len:d.n+' · '+d.len);
+    if(!g){ e.classList.add('off'); return; }
+    e.classList.remove('off');
+    e.style.width=(d.len*SC-2)+'px';
+    e.style.transform='translate('+(X0+g.o*SC+1)+'px,'+(Y0+g.r*PITCH+2)+'px)';
+  });
+  tr.classList.toggle('on', s===5);
+  tr.style.width=(210*SC-2)+'px';
+  tr.style.transform='translate('+(X0+790*SC+1)+'px,'+(Y0+3*PITCH+2)+'px)';
+  sum.innerHTML=PSUM[s]; sum.classList.toggle('on', !!PSUM[s]);
+  pcap.innerHTML='<div class="ct">'+PC[s][0]+'</div><p>'+PC[s][1]+'</p><p class="q">'+PC[s][2]+'</p>';
+  pstep.textContent=(s+1)+' / '+PN;
+  pdotEls.forEach(function(e,j){e.classList.toggle('on',j===s)});
+  document.getElementById('p_prev').disabled=(s===0);
+  document.getElementById('p_next').disabled=(s===PN-1);
+}
+function pgo(n){ ps=Math.max(0,Math.min(PN-1,n)); prender(); }
+function pstop(){ if(ptm){clearInterval(ptm);ptm=null;} document.getElementById('p_play').textContent='▶ 自动播放'; }
+document.getElementById('p_prev').onclick=function(){pstop();pgo(ps-1)};
+document.getElementById('p_next').onclick=function(){pstop();pgo(ps+1)};
+document.getElementById('p_play').onclick=function(){
+  if(ptm){pstop();return;}
+  if(ps===PN-1) pgo(0);
+  this.textContent='❚❚ 暂停';
+  ptm=setInterval(function(){ if(ps>=PN-1){pstop();return;} pgo(ps+1); },3800);
+};
+pdotEls.forEach(function(e){ e.onclick=function(){pstop();pgo(+this.dataset.k)} });
+prender();
+})();
+</script>
+</body>
+</html>

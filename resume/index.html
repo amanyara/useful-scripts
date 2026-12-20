@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>张宇含 · 算法工程师 · 作品集</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0b0e14; --bg2:#11151f; --bg3:#161b26; --line:#232a38; --line2:#2e3648;
+  --fg:#d6dae3; --fg2:#8b94a8; --fg3:#5d6679;
+  --a:#f0a35e;   /* amber  强调 */
+  --b:#5ec8d8;   /* cyan   数据/字段 */
+  --c:#a78bfa;   /* violet 阶段 */
+  --d:#6ee7a8;   /* green  正向 */
+  --e:#f47a7a;   /* red    风险 */
+  --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --serif:"Songti SC","Noto Serif SC",Georgia,serif;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.75;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:radial-gradient(1100px 600px at 78% -8%,rgba(240,163,94,.08),transparent 60%),
+             radial-gradient(900px 500px at 8% 12%,rgba(94,200,216,.05),transparent 60%)}
+#shell{max-width:1080px;margin:0 auto;padding:0 40px;position:relative;z-index:1}
+#prog{position:fixed;top:0;left:0;height:2px;background:linear-gradient(90deg,var(--a),var(--b));z-index:50;width:0}
+/* ---------- topbar ---------- */
+#top{position:sticky;top:0;z-index:40;background:rgba(11,14,20,.82);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+#top .in{max-width:1080px;margin:0 auto;padding:13px 40px;display:flex;align-items:center;gap:26px}
+#top .who{font-size:14.5px;font-weight:650;letter-spacing:-.01em;white-space:nowrap}
+#top .who span{font-family:var(--mono);font-size:11px;color:var(--a);letter-spacing:.16em;text-transform:uppercase;margin-left:10px;font-weight:500}
+#top nav{display:flex;gap:2px;margin-left:auto;flex-wrap:wrap}
+#top nav a{font-size:13px;color:var(--fg2);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.15s;white-space:nowrap}
+#top nav a:hover{color:var(--fg);background:var(--bg3)}
+#top nav a.on{color:var(--a);background:rgba(240,163,94,.09);font-weight:600}
+section{padding:62px 0;border-bottom:1px solid var(--line)}
+@media(max-width:820px){#shell,#top .in{padding-left:20px;padding-right:20px}section{padding:44px 0}}
+</style>
+<style>
+/* ---------- typography ---------- */
+.kicker{font-family:var(--mono);font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--a);margin-bottom:14px;display:flex;align-items:center;gap:12px}
+.kicker::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line2),transparent)}
+h1{font-size:clamp(32px,5vw,58px);line-height:1.06;font-weight:700;letter-spacing:-.035em;margin-bottom:20px}
+h1 em{font-style:normal;color:var(--a)}
+h2{font-size:clamp(23px,2.6vw,31px);line-height:1.2;font-weight:680;letter-spacing:-.022em;margin-bottom:12px}
+h3{font-size:17px;font-weight:650;margin:32px 0 10px;letter-spacing:-.01em}
+.lead{font-size:17px;color:var(--fg2);max-width:74ch;line-height:1.72}
+p{max-width:80ch;margin-bottom:13px;color:#c3cad7}
+.dek{font-family:var(--serif);font-size:15.5px;color:var(--fg2);max-width:72ch;margin-bottom:26px;padding-left:15px;border-left:2px solid var(--a)}
+code{font-family:var(--mono);font-size:.865em;background:var(--bg3);color:var(--b);padding:1.5px 5px;border-radius:4px;border:1px solid var(--line);white-space:nowrap}
+strong{color:#fff;font-weight:640}
+ul{max-width:80ch;margin:0 0 14px 0;padding-left:20px;color:#c3cad7}
+li{margin-bottom:6px}li::marker{color:var(--fg3)}
+a.ext{color:var(--b);text-decoration:none;border-bottom:1px dotted var(--line2)}
+a.ext:hover{border-bottom-style:solid}
+/* ---------- hero ---------- */
+#hero{padding:86px 0 66px}
+.hero-meta{display:flex;flex-wrap:wrap;gap:8px;margin:28px 0 0}
+.tag{font-family:var(--mono);font-size:11px;padding:4px 10px;border:1px solid var(--line2);border-radius:20px;color:var(--fg2);background:var(--bg2)}
+.tag b{color:var(--a);font-weight:600}
+.tag a{color:inherit;text-decoration:none}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-top:42px;border-top:1px solid var(--line)}
+.stat{padding:19px 20px 19px 0;border-right:1px solid var(--line)}
+.stat:last-child{border-right:0}
+.stat .v{font-family:var(--mono);font-size:26px;font-weight:600;color:var(--a);letter-spacing:-.03em;line-height:1}
+.stat .v small{font-size:13px;color:var(--fg2)}
+.stat .k{font-size:11.5px;color:var(--fg3);margin-top:7px;letter-spacing:.03em;line-height:1.5}
+</style>
+<style>
+/* ---------- 方向入口卡 ---------- */
+.hub{display:grid;grid-template-columns:repeat(auto-fit,minmax(268px,1fr));gap:14px;margin:26px 0 0}
+.hcard{display:block;text-decoration:none;color:inherit;background:var(--bg2);border:1px solid var(--line);border-radius:11px;padding:20px 21px 18px;transition:.2s;position:relative;overflow:hidden}
+.hcard::after{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--k,var(--a));opacity:.85}
+.hcard:hover{border-color:var(--line2);transform:translateY(-2px);background:var(--bg3)}
+.hcard .hn{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--k,var(--a));margin-bottom:9px;display:flex;align-items:center;gap:9px}
+.hcard .ht{font-size:18px;font-weight:660;letter-spacing:-.015em;margin-bottom:6px}
+.hcard .hd{font-size:13.2px;color:var(--fg2);line-height:1.62;margin-bottom:13px}
+.hcard .hl{display:flex;flex-wrap:wrap;gap:5px}
+.hcard .hl i{font-style:normal;font-family:var(--mono);font-size:10.5px;padding:2.5px 7px;border-radius:5px;background:var(--bg3);border:1px solid var(--line);color:var(--fg3)}
+.hcard.soon{opacity:.62;cursor:default}
+.hcard.soon:hover{transform:none;background:var(--bg2);border-color:var(--line)}
+.st{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;padding:2px 7px;border-radius:4px;text-transform:uppercase;font-weight:600}
+.st.ok{background:rgba(110,231,168,.13);color:var(--d)}
+.st.wip{background:rgba(139,148,168,.12);color:var(--fg3)}
+/* ---------- 履历 timeline ---------- */
+.tl{margin:24px 0 0;border-left:2px solid var(--line2)}
+.ti{position:relative;padding:0 0 30px 28px}
+.ti::before{content:"";position:absolute;left:-6px;top:8px;width:10px;height:10px;border-radius:50%;background:var(--bg);border:2px solid var(--a)}
+.ti:last-child{padding-bottom:0}
+.ti .th{font-size:15.5px;font-weight:660;margin-bottom:2px}
+.ti .tm{font-family:var(--mono);font-size:11.5px;color:var(--fg3);margin-bottom:9px}
+.ti .tm b{color:var(--b);font-weight:400}
+.ti ul{margin-bottom:0;font-size:13.4px}
+/* ---------- 开源 / 技术栈 ---------- */
+.os{background:var(--bg2);border:1px solid var(--line);border-left:2px solid var(--c);border-radius:9px;padding:16px 18px;margin-bottom:12px}
+.os .oh{font-size:14.5px;font-weight:650;margin-bottom:3px}
+.os .om{font-family:var(--mono);font-size:11.5px;color:var(--fg3);margin-bottom:8px}
+.os .od{font-size:13.2px;color:var(--fg2);line-height:1.62}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:8px 20px;font-size:13.4px;margin:18px 0 0;max-width:76ch}
+.kv dt{font-family:var(--mono);font-size:11.5px;color:var(--a);white-space:nowrap;padding-top:2px}
+.kv dd{color:#c3cad7}
+footer{padding:36px 0 70px;color:var(--fg3);font-size:12px;font-family:var(--mono);line-height:1.9}
+@media(max-width:820px){.kv{grid-template-columns:1fr;gap:2px 0}.kv dt{margin-top:10px}}
+</style>
+</head>
+<body>
+<div id="prog"></div>
+<div id="top"><div class="in">
+  <div class="who">张宇含<span>算法工程师</span></div>
+  <nav>
+    <a href="#intro">自我介绍</a>
+    <a href="#work">四个方向</a>
+    <a href="#exp">履历</a>
+    <a href="#os">开源</a>
+    <a href="#stack">技术栈</a>
+  </nav>
+</div></div>
+
+<div id="shell">
+
+<section id="hero">
+  <div class="kicker">Portfolio · 大模型数据 / 训练 / 评估</div>
+  <h1>把原始语料变成<br>能上线的<em>基座模型</em></h1>
+  <p class="lead">面向 NLP 的算法工程师，3 年基模与 AI 应用经验。在百 B 语料规模、千卡集群上走完模型训练全流程 —— 数据准备、训练、评估、部署。这份作品集按四个方向拆开，每个方向是一份可以点进去细看的技术长文。</p>
+  <div class="hero-meta">
+    <span class="tag">百度 MEG/AMU <b>基座模型</b></span>
+    <span class="tag">西安电子科技大学 <b>人工智能</b></span>
+    <span class="tag"><a href="https://github.com/amanyara" target="_blank">github.com/<b>amanyara</b></a></span>
+    <span class="tag">yhanzhang@stu.xidian.edu.cn</span>
+    <span class="tag">北京</span>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="v">3<small> 年</small></div><div class="k">基模与 AI 应用经验</div></div>
+    <div class="stat"><div class="v">百<small>B token</small></div><div class="k">预训练语料处理规模</div></div>
+    <div class="stat"><div class="v">千卡</div><div class="k">MoE 训练集群量级</div></div>
+    <div class="stat"><div class="v">25<small> 大类</small></div><div class="k">评估基准（96+ 子集）</div></div>
+    <div class="stat"><div class="v">3</div><div class="k">开源 PR 已合入</div></div>
+  </div>
+</section>
+<section id="intro">
+  <div class="kicker">01 — 自我介绍</div>
+  <h2>我是做什么的</h2>
+  <p class="dek">如果只记一句：我是那个把「数据能不能用、模型练得对不对、分数信不信」这三件事同时管住的人。</p>
+  <p>我的工作集中在基座模型的<strong>上游与验证端</strong>。上游是数据 —— 决定什么语料进池、以什么配比进、怎么保证它干净且不与评测集重叠。验证端是评估 —— 决定用什么基准、怎么把分数跑得快且可复现，从而让训练决策有依据。中间的训练本身我也参与：中训练阶段的数据配比与课程学习实验是我在千亿参数 MoE 上直接做的。</p>
+  <p>这三块串起来就是一条闭环：<strong>数据策略产出语料 → 训练消费语料 → 评估反馈质量 → 再回来调数据配比</strong>。我做过完整的循环，而不只是其中一环，这是我认为自己相对少见的地方。</p>
+  <p>再往前一段，我在国投智能（美亚柏科）从零参与了国内首个公共安全垂直大模型「天擎」的训练与评测体系，V1 到 V4 四代技术路线、134 个小版本迭代都在其中。那段经历让我熟悉的是另一件事：<strong>模型怎么变成产品</strong> —— 接口怎么拆、指标怎么和业务对齐、上线决策怎么做。</p>
+</section>
+
+<section id="work">
+  <div class="kicker">02 — 四个方向</div>
+  <h2>按岗位方向拆开看</h2>
+  <p class="lead">每个方向独立成篇，点进去是带侧栏导航的技术长文，可以只看目录也可以逐节读。四个方向对应四类不同的岗位，内容深度按该岗位关心的点组织。</p>
+  <div class="hub">
+
+    <a class="hcard" href="data/" style="--k:var(--b)">
+      <div class="hn">DATA · 数据策略 <span class="st ok">2 篇</span></div>
+      <div class="ht">预训练数据工程</div>
+      <div class="hd">从原始爬取语料到 Megatron 二进制的完整管线，以及从 Agent 轨迹生成可训练 CoT 数据的质量链路。</div>
+      <div class="hl"><i>MinHash + LSH 去重</i><i>24 个 MR 阶段</i><i>质量打分</i><i>数据配比</i></div>
+    </a>
+
+    <div class="hcard soon" style="--k:var(--d)">
+      <div class="hn">EVAL · 评估策略 <span class="st wip">待建</span></div>
+      <div class="ht">基座模型评估体系</div>
+      <div class="hd">基准从 12 个扩到 25 大类 96+ 子集，一体化评估镜像把推理并发从 4 提到 32，全流程效率提升 40%。</div>
+      <div class="hl"><i>bench-forge</i><i>并发调度</i><i>人工抽检降本</i></div>
+    </div>
+
+    <div class="hcard soon" style="--k:var(--c)">
+      <div class="hn">TRAIN · 训练策略 <span class="st wip">待建</span></div>
+      <div class="ht">千亿 MoE 训练与后训练</div>
+      <div class="hd">FP8、128K 上下文、TP/PP/CP/EP 混合并行下的中训练实验：19 组正交对照，mbpp pass@1 从 31.4% 到 39.0%。</div>
+      <div class="hl"><i>Megatron-Bridge</i><i>verl</i><i>课程学习</i><i>配比实验</i></div>
+    </div>
+
+    <div class="hcard soon" style="--k:var(--a)">
+      <div class="hn">业务 · 搜索 &amp; 应用 <span class="st wip">待建</span></div>
+      <div class="ht">搜索阿拉丁星图 / 垂类大模型落地</div>
+      <div class="hd">百度搜索阿拉丁星图方向，以及天擎大模型从训练到产品线集成的全过程。</div>
+      <div class="hl"><i>阿拉丁星图</i><i>RAG</i><i>Agent 工具调用</i><i>产品集成</i></div>
+    </div>
+
+  </div>
+</section>
+<section id="exp">
+  <div class="kicker">03 — 履历</div>
+  <h2>工作与项目经历</h2>
+  <div class="tl">
+
+    <div class="ti">
+      <div class="th">算法工程师 · 百度时代网络技术（北京）</div>
+      <div class="tm">MEG/AMU 基座模型 &nbsp;·&nbsp; <b>2024.12 — 至今</b> &nbsp;·&nbsp; 北京</div>
+      <ul>
+        <li><strong>文档级近重复去重系统（主导）</strong>：MinHash（400 排列 / 20 band）+ LSH + MapReduce 连通分量的六阶段分布式流水线，单作业并发 5000。用长度比剪枝与 LRU token 缓存（上限 1e8）解决大桶 OOM，热点桶名单缓解数据倾斜，版本感知增量去重让新批次无需重跑全量。由全局去重改为分领域局部去重后，耗时降至原方案 30%。</li>
+        <li><strong>预训练数据算子库（从零搭建）</strong>：10+ 核心 stage，覆盖行级模板行剔除、语言识别、领域分类、中英多维质量打分（说明性/整洁度/教育价值/STEM，分类与回归双头）、数学与代码质量过滤、代码 FIM 变换、全局 shuffle。统一提交模板与文档规范，成为团队后续算子的基线。</li>
+        <li><strong>搜索语料转化链路</strong>：设计来源/载体/时效/可信等级四维准入规则与跨分片文档还原策略，产出百 B token 长文语料，按 32k–256k 上下文分桶入池。</li>
+        <li><strong>配置驱动的统一格式化系统</strong>：YAML 配置 + 五模块架构，统一 6 类文件格式与 10+ 内外部数据源接入。新数据源上线周期由 1 天缩至 2–3 小时，脚本维护成本下降约 70%。</li>
+        <li><strong>中训练数据配比与课程学习</strong>：在千亿参数 MoE（FP8、128K 上下文、TP/PP/CP/EP 混合并行）上完成 19 组正交对照实验，同 token 规模下核心 benchmark 综合提升 2–5%（mbpp pass@1 31.4% → 39.0%），确立多语言语料 95:5 最优采样配比。</li>
+        <li><strong>评估链路优化</strong>：核心 benchmark 由 12 个扩至 25 大类（96+ 子数据集），一体化评估镜像将推理并发由 4 提至 32，全流程效率提升 40%，人工抽检成本由 5 人时降至 1 人时。</li>
+      </ul>
+    </div>
+
+    <div class="ti">
+      <div class="th">算法工程师 · 国投智能（美亚柏科）</div>
+      <div class="tm">AIGC 基础算法组 &nbsp;·&nbsp; <b>2023.07 — 2024.12</b> &nbsp;·&nbsp; 西安</div>
+      <ul>
+        <li>主导天擎大模型的微调训练与评测体系建设，并推动集成进公司主流产品线，与产品、接口负责人对接落地。</li>
+        <li>设计并维护 Agent 数据流水线，基于 GPT-4、Kimi、Qwen-72B 等模型自动构造训练数据；交付文本相似度、摘要、对话机器人等 NLP 能力。</li>
+        <li>维护 4 台内网服务器、公共模型与数据集及 Docker 开发/发布镜像，用 Gradio、Open-WebUI 搭建效果演示界面。</li>
+        <li>跟进纯文本与多模态前沿论文及开源项目并输出业务可行性分析；参与项目申报、投标、建设方案、软著与发明专利撰写。</li>
+      </ul>
+    </div>
+
+    <div class="ti">
+      <div class="th">天擎一体机 —— 国内首个公共安全领域垂直大模型</div>
+      <div class="tm">核心开发（训练 / 评测 / RAG / Agent） &nbsp;·&nbsp; <b>2023.07 — 2024.12</b></div>
+      <ul>
+        <li>主导 V1–V4 共 4 个大版本、134 个小版本迭代，四代技术路线依次落地增量预训练、指令微调、检索增强生成、插件调用；收集清洗训练数据 100k+ 条。团队成果登上中国大模型排行榜，200 个参评模型中排名第 49。</li>
+        <li>基座模型 ppl 模式准确率 32% → 55%；Chat 模型准确率 37% → 67%。</li>
+        <li><strong>RAG</strong>：针对产品、法条、类案三类知识库优化向量检索，Top-5 平均准确率 64% → 97%；端到端问答 ROUGE-2 / ROUGE-L 分别提升 18% / 20%。</li>
+        <li><strong>Agent</strong>：面向美亚大脑 40 个 API 的工具召回 Top-3 72% → 97%，参数识别准确率 75% → 85%，意图识别 90% → 95%。</li>
+        <li>设计后端接口体系，按 RAG、Agent 等业务形态拆分接口；制定「开源基准 + 业务领域指标」双轨评测方案，支撑每版本回归测试与上线决策。</li>
+      </ul>
+    </div>
+
+    <div class="ti">
+      <div class="th">AI 公共安全平台 · 省级科技项目</div>
+      <div class="tm">文本分类 / 命名实体识别 &nbsp;·&nbsp; 国投智能</div>
+      <ul>
+        <li>承担文本分类与 NER 的模型自训练服务，设计对外服务接口与 YAML 配置体系。</li>
+        <li>完成现场性能测试与 Docker 打包部署，对接 Java（K8s）侧服务并按期交付；内部测试 F1 达 0.95 / 0.92，客户场景数据 F1 达 0.86 / 0.87。</li>
+        <li>与视频图像算法部、深度伪造算法部等多部门协作完成验收，项目为公司创造 1,100 万元利润，其中部门分成 350 万元。</li>
+      </ul>
+    </div>
+
+    <div class="ti">
+      <div class="th">人工智能 · 学士 · 西安电子科技大学</div>
+      <div class="tm"><b>2019.09 — 2023.06</b> &nbsp;·&nbsp; 西安</div>
+      <ul>
+        <li>英语 CET-6 543 分、TOEFL 95 分，可作为工作语言。</li>
+      </ul>
+    </div>
+
+  </div>
+</section>
+<section id="os">
+  <div class="kicker">04 — 开源社区贡献</div>
+  <h2>三个头部项目，全部已合入</h2>
+  <p class="lead">向大模型评测、数据工程、RAG 应用方向各提交一个 PR，均已 merged，功能类贡献配套完整单元测试。</p>
+
+  <div class="os">
+    <div class="oh">OpenCompass · 新增 ZebraLogic 逻辑推理评测基准</div>
+    <div class="om">上海人工智能实验室 · 大模型评测框架 &nbsp;·&nbsp; <a class="ext" href="https://github.com/open-compass/opencompass/pull/2464" target="_blank">PR #2464</a> &nbsp;·&nbsp; +364 行 / 4 文件</div>
+    <div class="od">从零完成基准接入，支持两种评测模式：选择题模式（3,259 样本，答案抽取 + 精确匹配）与网格填充模式（1,000 样本，解析 Markdown 表格并计算单元格级准确率）。核心实现 246 行，含 HuggingFace 数据加载器与两个 Evaluator；配齐评测配置、算子注册与 <code>dataset-index</code> 登记，答案抽取与表格解析等辅助函数均有单测覆盖。</div>
+  </div>
+
+  <div class="os">
+    <div class="oh">Data-Juicer · 新增跨文档行级去重算子</div>
+    <div class="om">阿里巴巴 · 多模态数据处理系统 &nbsp;·&nbsp; <a class="ext" href="https://github.com/datajuicer/data-juicer/pull/961" target="_blank">PR #961</a> &nbsp;·&nbsp; +410 行 / 6 文件</div>
+    <div class="od">设计并实现两阶段算子 <code>DocumentLineDeduplicator</code>：按行计算 MD5，再按全局文档频次阈值删除跨文档反复出现的样板行（版权声明、导航栏、页脚等），补齐既有算子只做文档级/段落级去重、缺少行粒度能力的空缺。提供可配置跳过规则（短行、纯括号行、Markdown 标题、LaTeX 环境、HTML/XML 标签）以避免误删有效内容；实现 203 行 + 单测 193 行。</div>
+  </div>
+
+  <div class="os">
+    <div class="oh">LlamaIndex · 修正官方教程示例代码错误</div>
+    <div class="om">run-llama/llama_index · 主流 RAG 应用框架 &nbsp;·&nbsp; <a class="ext" href="https://github.com/run-llama/llama_index/pull/17255" target="_blank">PR #17255</a> &nbsp;·&nbsp; 1 文件</div>
+    <div class="od">定位 <code>advanced_prompts</code> 教程中变量映射一节误用上一节模板变量的问题 —— 代码可正常运行但未体现该功能本身，属「能跑通、结果错」的隐蔽文档缺陷。</div>
+  </div>
+</section>
+
+<section id="stack">
+  <div class="kicker">05 — 技术栈</div>
+  <h2>工具与框架</h2>
+  <dl class="kv">
+    <dt>编程语言</dt><dd>Python、C++（CMake）、Shell</dd>
+    <dt>框架与库</dt><dd>PyTorch、PaddlePaddle、Transformers、TRL</dd>
+    <dt>微调与对齐</dt><dd>PEFT：LoRA / Prefix-Tuning / P-Tuning / Prompt-Tuning / IA3 / BitFit<br>训练范式：SFT、DPO、PPO、KTO、ORPO、SimPO</dd>
+    <dt>分布式训练</dt><dd>DeepSpeed（ZeRO-1/2/3）、FSDP、torchrun、Accelerate、Ray</dd>
+    <dt>推理与部署</dt><dd>vLLM、TensorRT、ONNX、FastAPI、Docker</dd>
+    <dt>数据工程</dt><dd>Hadoop Streaming MapReduce、AFS、MinHash / LSH、Megatron 数据格式</dd>
+  </dl>
+</section>
+
+<footer>
+  张宇含 · 算法工程师 · 北京<br>
+  yhanzhang@stu.xidian.edu.cn &nbsp;·&nbsp; 187-2998-5377 &nbsp;·&nbsp; <a class="ext" href="https://github.com/amanyara" target="_blank">github.com/amanyara</a>
+</footer>
+
+</div>
+
+<script>
+(function(){
+  var prog=document.getElementById('prog');
+  var links=[].slice.call(document.querySelectorAll('#top nav a'));
+  var secs=links.map(function(a){return document.querySelector(a.getAttribute('href'))}).filter(Boolean);
+  function onScroll(){
+    var h=document.documentElement;
+    var max=h.scrollHeight-h.clientHeight;
+    prog.style.width=(max>0?(h.scrollTop/max*100):0)+'%';
+    var y=h.scrollTop+h.clientHeight*0.28, cur=-1;
+    secs.forEach(function(s,i){ if(s.offsetTop<=y) cur=i; });
+    links.forEach(function(a,i){ a.classList.toggle('on', i===cur); });
+  }
+  addEventListener('scroll',onScroll,{passive:true});
+  addEventListener('resize',onScroll);
+  onScroll();
+})();
+</script>
+</body>
+</html>

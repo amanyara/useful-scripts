@@ -39,6 +39,12 @@
 | [`sglang/setup_k3_env.sh`](sglang/setup_k3_env.sh) | Kimi-K3（1.42 TiB / mxfp4）SGLang 原生环境构建，4 节点 × 8 卡 SM100 + CUDA 12.9，不走 Docker。幂等，可重复执行。 |
 | [`sglang/launch_k3.sh`](sglang/launch_k3.sh) | Kimi-K3 多节点启动/停止。`--all` 经 ssh 扇出到所有节点并等待就绪，`--stop` 按进程组彻底清理占卡进程。 |
 
+### 作品集
+
+| 页面 | 说明 |
+|------|------|
+| [`resume/index.html`](resume/index.html) | 个人作品集静态站点（纯 HTML，无外部依赖）。总览页链接到数据方向页 `resume/data/`，下设预训练数据管线（`data/pipeline/`）和 Agent 轨迹到 CoT 数据（`data/cot/`）两篇。本地预览：`cd resume && python3 -m http.server 8766`。 |
+
 ## 使用说明
 
 ### 需要自行提供环境变量的脚本

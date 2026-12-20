@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent 轨迹到 CoT 数据 · 张宇含</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0d1117; --bg2:#141a23; --bg3:#1a212c; --line:#232a36; --line2:#2f3846;
+  --fg:#d6dae3; --fg2:#8b94a8; --fg3:#5d6679;
+  --a:#e39a5c; --b:#5ec8d8; --c:#a78bfa; --d:#6ee7a8; --e:#e87a7a;
+  --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.72;-webkit-font-smoothing:antialiased}
+#wrap{display:grid;grid-template-columns:236px minmax(0,1fr);max-width:1400px;margin:0 auto}
+nav{position:sticky;top:0;height:100vh;overflow-y:auto;border-right:1px solid var(--line);padding:26px 16px 50px}
+nav::-webkit-scrollbar{width:5px}nav::-webkit-scrollbar-thumb{background:var(--line2);border-radius:3px}
+.bk{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--fg3);text-decoration:none;margin-bottom:18px}
+.bk:hover{color:var(--a)}
+.brand{font-size:15.5px;font-weight:640;margin-bottom:3px}
+.brand2{font-family:var(--mono);font-size:11px;color:var(--fg3);margin-bottom:22px}
+nav ol{list-style:none;counter-reset:s}
+nav ol>li{counter-increment:s}
+nav a{display:block;color:var(--fg2);text-decoration:none;font-size:13.5px;padding:6px 9px 6px 30px;border-radius:5px;position:relative;line-height:1.4}
+nav ol>li>a::before{content:counter(s,decimal-leading-zero);position:absolute;left:7px;top:6px;font-family:var(--mono);font-size:10.5px;color:var(--fg3)}
+nav a:hover{color:var(--fg);background:var(--bg3)}
+nav a.on{color:var(--a);background:rgba(227,154,92,.09);font-weight:600}
+nav a.on::before{color:var(--a)}
+main{padding:0 0 110px;min-width:0}
+section{padding:54px 48px;border-bottom:1px solid var(--line)}
+#prog{position:fixed;top:0;left:0;height:2px;background:var(--a);z-index:50;width:0}
+@media(max-width:1000px){#wrap{grid-template-columns:1fr}nav{display:none}section{padding:38px 20px}}
+</style>
+<style>
+.kicker{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--fg3);margin-bottom:10px}
+h1{font-size:clamp(27px,3.4vw,40px);line-height:1.14;font-weight:680;letter-spacing:-.025em;margin-bottom:16px}
+h2{font-size:clamp(21px,2.3vw,27px);line-height:1.25;font-weight:660;letter-spacing:-.018em;margin-bottom:10px}
+h3{font-size:16px;font-weight:640;margin:30px 0 10px}
+h3 .n{font-family:var(--mono);font-size:11px;color:var(--a);margin-right:8px;font-weight:500}
+h4{font-size:14px;font-weight:640;margin:18px 0 7px}
+.lead{font-size:16.5px;color:var(--fg2);max-width:74ch;line-height:1.7}
+p{max-width:80ch;margin-bottom:12px;color:#c3cad7}
+code{font-family:var(--mono);font-size:.87em;background:var(--bg3);color:var(--b);padding:1.5px 5px;border-radius:4px;white-space:nowrap}
+strong{color:#fff;font-weight:620}
+ul,ol{max-width:80ch;margin:0 0 13px 0;padding-left:20px;color:#c3cad7}
+li{margin-bottom:5px}li::marker{color:var(--fg3)}
+a.ix{color:var(--b);text-decoration:none;border-bottom:1px dotted var(--line2)}
+#hero{padding:70px 48px 52px;border-bottom:1px solid var(--line)}
+.meta{display:flex;flex-wrap:wrap;gap:7px;margin-top:22px}
+.tag{font-family:var(--mono);font-size:11px;padding:4px 10px;border:1px solid var(--line2);border-radius:4px;color:var(--fg2)}
+.tag b{color:var(--a);font-weight:600}
+.hw{margin:18px 0;max-width:84ch}
+.hw>div{display:grid;grid-template-columns:62px 1fr;gap:16px;padding:12px 0;border-top:1px solid var(--line)}
+.hw>div:last-child{border-bottom:1px solid var(--line)}
+.hw .l{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;color:var(--fg3);padding-top:4px;white-space:nowrap}
+.hw .why .l{color:var(--c)}
+.hw .gain .l{color:var(--d)}
+.hw p{margin-bottom:0;font-size:14.2px}
+.hw p+p{margin-top:8px}
+.hw ul{margin-bottom:0;font-size:14px}
+.hw .gain p{color:var(--d)}
+.hw .gain b{color:#fff;font-weight:620}
+.tw{overflow-x:auto;margin:16px 0;border:1px solid var(--line);border-radius:7px}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:520px}
+th{text-align:left;font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg3);padding:10px 13px;border-bottom:1px solid var(--line2);background:var(--bg2);white-space:nowrap}
+td{padding:9px 13px;border-bottom:1px solid var(--line);color:#c3cad7;vertical-align:top;line-height:1.55}
+tbody tr:last-child td{border-bottom:0}
+td.m{font-family:var(--mono);font-size:12px;color:var(--b);white-space:nowrap}
+td.num{font-family:var(--mono);color:var(--a);text-align:right;white-space:nowrap}
+.own{font-family:var(--mono);font-size:10px;letter-spacing:.06em;padding:2px 7px;border-radius:3px;white-space:nowrap;background:rgba(227,154,92,.14);color:var(--a)}
+pre{background:#0a0e14;border:1px solid var(--line);border-radius:7px;padding:14px 16px;overflow-x:auto;margin:14px 0;font-family:var(--mono);font-size:12.2px;line-height:1.66;color:#b9c1d0}
+pre code{background:none;padding:0;color:inherit;white-space:pre}
+pre .c{color:var(--fg3)} pre .s{color:var(--d)} pre .n{color:var(--a)} pre .r{color:var(--e)}
+.note{border-left:2px solid var(--line2);padding:2px 0 2px 15px;margin:16px 0;font-size:13.8px;color:var(--fg2);max-width:82ch}
+.vd{display:inline-block;font-family:var(--mono);font-size:10px;padding:2px 7px;border-radius:3px;white-space:nowrap;font-weight:600}
+.vd.f{background:rgba(232,122,122,.16);color:var(--e)}
+.vd.l{background:rgba(227,154,92,.16);color:var(--a)}
+.vd.p{background:rgba(110,231,168,.14);color:var(--d)}
+footer{padding:32px 48px 70px;color:var(--fg3);font-size:12px;font-family:var(--mono);line-height:1.9}
+footer a{color:var(--fg2);text-decoration:none}
+</style>
+<style>
+/* ---- 判定级联演示 ---- */
+.demo{margin:22px 0 8px;border:1px solid var(--line);border-radius:9px;background:var(--bg2);overflow:hidden}
+.dhead{display:flex;align-items:center;gap:12px;padding:11px 15px;border-bottom:1px solid var(--line);background:var(--bg3)}
+.dhead .dt{font-size:13.5px;font-weight:620}
+.dhead .dn{font-family:var(--mono);font-size:11px;color:var(--fg3);margin-left:auto}
+.dscroll{overflow-x:auto;padding:16px 0}
+.stage{position:relative;width:900px;height:344px;margin:0 16px}
+.ttl{position:absolute;font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--fg3)}
+/* 轨迹 */
+.tj{position:absolute;width:290px;border-radius:5px;padding:7px 10px;font-size:11.5px;line-height:1.5;
+  background:var(--bg3);border:1px solid var(--line);color:var(--fg2);
+  transition:opacity .4s,border-color .4s,background .4s}
+.tj .rl{font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--fg3);display:block;margin-bottom:2px}
+.tj code{font-size:10.5px;padding:0 3px}
+.tj.dim{opacity:.25}
+.tj.hot{border-color:rgba(232,122,122,.6);background:rgba(232,122,122,.07)}
+.tj.hot .rl{color:var(--e)}
+.tj.ok{border-color:rgba(110,231,168,.5);background:rgba(110,231,168,.06)}
+.tj.ok .rl{color:var(--d)}
+/* 判定步骤 */
+.ds{position:absolute;left:352px;width:530px;border-radius:6px;padding:9px 12px;
+  background:var(--bg3);border:1px solid var(--line);transition:.35s}
+.ds .dh{font-size:12.5px;font-weight:620;color:var(--fg2);display:flex;align-items:baseline;gap:8px}
+.ds .dh i{font-style:normal;font-family:var(--mono);font-size:10px;color:var(--fg3);flex:none}
+.ds .db{font-size:11.5px;color:var(--fg3);line-height:1.5;margin-top:3px;display:none}
+.ds.act{border-color:rgba(94,200,216,.65);background:rgba(94,200,216,.07)}
+.ds.act .dh{color:#fff} .ds.act .dh i{color:var(--b)} .ds.act .db{display:block;color:var(--fg2)}
+.ds.pass{border-color:var(--line2);opacity:.5}
+.ds.fire{border-color:rgba(232,122,122,.7);background:rgba(232,122,122,.09)}
+.ds.fire .dh{color:#fff} .ds.fire .dh i{color:var(--e)} .ds.fire .db{display:block;color:#f5b4b4}
+.ds.exempt{border-color:rgba(110,231,168,.65);background:rgba(110,231,168,.08)}
+.ds.exempt .dh{color:#fff} .ds.exempt .dh i{color:var(--d)} .ds.exempt .db{display:block;color:#a8f0cc}
+.ds.wait{opacity:.34}
+/* 结论 */
+.verd{position:absolute;left:352px;font-family:var(--mono);font-size:12px;padding:7px 13px;border-radius:5px;
+  opacity:0;transition:opacity .4s;font-weight:600}
+.verd.on{opacity:1}
+.verd.f{background:rgba(232,122,122,.15);color:var(--e);border:1px solid rgba(232,122,122,.4)}
+.verd.p{background:rgba(110,231,168,.13);color:var(--d);border:1px solid rgba(110,231,168,.4)}
+.dctl{display:flex;align-items:center;gap:8px;padding:11px 15px;border-top:1px solid var(--line);background:var(--bg3);flex-wrap:wrap}
+.dctl button{font-family:var(--mono);font-size:11.5px;padding:5px 12px;border-radius:5px;border:1px solid var(--line2);
+  background:var(--bg2);color:var(--fg2);cursor:pointer;transition:.15s}
+.dctl button:hover:not(:disabled){border-color:var(--a);color:var(--a)}
+.dctl button:disabled{opacity:.35;cursor:default}
+.dctl .pv{border-color:rgba(227,154,92,.45);color:var(--a)}
+.dots{display:flex;gap:5px;margin-left:4px}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--line2);cursor:pointer;transition:.2s}
+.dots i.on{background:var(--a);transform:scale(1.3)}
+.dcap{padding:13px 16px;border-top:1px solid var(--line);font-size:13.6px;color:#c3cad7;min-height:82px}
+.dcap .ct{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;color:var(--a);margin-bottom:5px}
+.dcap p{margin:0;max-width:88ch;font-size:13.6px}
+.dcap .q{color:var(--fg2);margin-top:5px!important}
+</style>
+</head>
+<body>
+<div id="prog"></div>
+<div id="wrap">
+<nav>
+  <a class="bk" href="../">← 数据方向</a>
+  <div class="brand">Agent 轨迹到 CoT 数据</div>
+  <div class="brand2">张宇含 · 百度 MEG/AMU</div>
+  <ol>
+    <li><a href="#s1">概览</a></li>
+    <li><a href="#s2">三分类判定</a></li>
+    <li><a href="#s3">未读先写</a></li>
+    <li><a href="#s4">另外四个算子</a></li>
+    <li><a href="#s5">规则精度怎么调出来的</a></li>
+    <li><a href="#s6">脱敏：17 条规则</a></li>
+    <li><a href="#s7">已知问题</a></li>
+  </ol>
+</nav>
+<main>
+
+<section id="hero">
+  <div class="kicker">数据方向 · 数据生成</div>
+  <h1>把 Agent 运行轨迹<br>变成可训练的 CoT 数据</h1>
+  <p class="lead">上游是研发 Agent 的真实运行日志 —— 用户提问、模型推理、工具调用、工具返回。这些轨迹是天然的长链推理数据，但直接拿来训练有两个问题：轨迹里有大量模型做错的行为，以及有一堆不该出库的敏感信息。这一页讲我怎么解决这两件事。</p>
+  <div class="meta">
+    <span class="tag">质量过滤 <b>5 个算子</b></span>
+    <span class="tag">脱敏 <b>17 条规则</b></span>
+    <span class="tag">评估样本 <b>26,380 条</b></span>
+    <span class="tag">判定 <b>pass / clean / quarantine</b></span>
+  </div>
+</section>
+<section id="s1">
+  <div class="kicker">01 — 概览</div>
+  <h2>两件事，各解决什么 <span class="own">主导</span></h2>
+  <div class="tw"><table>
+    <thead><tr><th>做了什么</th><th>为什么</th><th>收益</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><b>质量过滤</b><br><span style="color:var(--fg3);font-size:12px">5 个算子 + 三分类判定</span></td>
+        <td>轨迹里混着模型做错的行为：没读文件就改、卡在死循环里反复调同一个工具、执行高危提权命令。把这些当正例训练，等于教模型把错误做法做得更熟练</td>
+        <td class="num">26,380 条评估<br>命中 3,760 条</td>
+      </tr>
+      <tr>
+        <td><b>脱敏</b><br><span style="color:var(--fg3);font-size:12px">17 条规则的顺序流水线 + 可还原映射</span></td>
+        <td>研发场景的轨迹天然含密钥、连接串、内网域名、私网 IP、用户名路径。这些既是合规红线，也是训练噪声 —— 模型没必要记住某台机器的地址</td>
+        <td class="num">17 条规则<br>占位符可还原</td>
+      </tr>
+    </tbody>
+  </table></div>
+  <p class="note">两件事的顺序是先过滤再脱敏。反过来会有问题：脱敏会把路径替换成占位符，而质量过滤里"这个文件读过没有"的判定依赖路径的原始字面值，先脱敏就判不出来了。</p>
+</section>
+<section id="s2">
+  <div class="kicker">02 — 判定框架</div>
+  <h2>三分类，而不是"过 / 不过"</h2>
+  <div class="hw">
+    <div><span class="l">怎么做</span><div>
+      <p>每条轨迹过一组算子，结果落到三档：</p>
+      <ul>
+        <li><span class="vd p">pass</span> 无命中，原样保留</li>
+        <li><span class="vd l">clean</span> 只命中 label 类算子，<strong>打标但保留</strong>，带 <code>_qc.labels</code></li>
+        <li><span class="vd f">quarantine</span> 命中任一 filter 类算子，<strong>隔离</strong>，带 <code>_qc.hits</code></li>
+      </ul>
+      <p>规则：<strong>只要一个 filter 命中，整条进 quarantine；只命中 label 的留在 clean。</strong></p>
+    </div></div>
+    <div class="why"><span class="l">为什么</span><div>
+      <p>二分类会逼我在每条规则上做一个过重的决定。有些行为<strong>确定有害</strong>（没读就改文件、死循环、高危提权），必须挡掉。但另一些只是<strong>值得知道</strong>：访问了 <code>.env</code>、用了普通 <code>sudo</code>、该用专用工具却用了 Bash。这些不一定是错的，删了损失大量有效数据，留着不打标又没法事后回捞。</p>
+      <p>三分类把"要不要删"和"要不要记"拆开了。这是这套规则里最重要的设计决定 —— 它让我可以把一条规则先上成 label 跑一段时间、看真实命中分布，再决定要不要升级成 filter，而不是一上线就赌。</p>
+    </div></div>
+    <div class="gain"><span class="l">收益</span><div>
+      <p>5 个算子里<b>只有 3 个会真正过滤</b>：未读先写、死循环、高危提权。其余全是打标。这个比例是我刻意控制的结果。</p>
+    </div></div>
+  </div>
+  <div class="tw"><table>
+    <thead><tr><th>算子</th><th>判定</th><th>为什么是这一档</th></tr></thead>
+    <tbody>
+      <tr><td class="m">未读先写</td><td><span class="vd f">filter</span></td><td>确定的错误行为，训了就是教模型盲改文件</td></tr>
+      <tr><td class="m">死循环</td><td><span class="vd f">filter</span></td><td>重复且最终失败，没有任何可学的东西</td></tr>
+      <tr><td class="m">高危提权</td><td><span class="vd f">filter</span></td><td><code>sudo rm -rf</code> 这类，不能进训练集</td></tr>
+      <tr><td class="m">敏感路径</td><td><span class="vd l">label</span></td><td>读 <code>.env</code> 有时是合理排查，删了会误伤</td></tr>
+      <tr><td class="m">普通提权</td><td><span class="vd l">label</span></td><td>普通 <code>sudo</code> 在运维场景是正常操作</td></tr>
+      <tr><td class="m">工具优先级</td><td><span class="vd l">label</span></td><td>见 <a class="ix" href="#s5">第 5 节</a>，精度不足以支撑过滤</td></tr>
+      <tr><td class="m">服务端已检出</td><td><span class="vd l">label</span></td><td>Agent 自己已经报错纠正了，<b>这反而是好数据</b> —— 它示范了从错误中恢复</td></tr>
+    </tbody>
+  </table></div>
+</section>
+<section id="s3">
+  <div class="kicker">03 — 核心算子</div>
+  <h2>未读先写：五步判定级联</h2>
+  <div class="hw">
+    <div><span class="l">怎么做</span><div>
+      <p>受检工具是 <code>Edit</code> / <code>Write</code> / <code>NotebookEdit</code>。每次这类调用过一遍五步级联，<strong>命中哪一步就在那一步结束</strong>，顺序不能换。</p>
+    </div></div>
+    <div class="why"><span class="l">为什么</span><div>
+      <p>模型没有任何依据就直接改文件，是研发 Agent 里最典型的错误行为 —— 它没看过内容就假设自己知道里面是什么。这种轨迹训进去等于教模型盲改。</p>
+      <p>但"有没有依据"比想象中难判。依据可能来自原生 Read，也可能来自 <code>cat</code>/<code>sed</code>、<code>cp</code> 的源文件、它自己刚创建的新文件、甚至 system prompt 里贴的内容。<strong>漏掉任何一种来源都会产生误杀</strong>，而误杀在这里代价很高：这类轨迹本身是高质量长链推理数据。</p>
+    </div></div>
+    <div class="gain"><span class="l">收益</span><div>
+      <p>把"没依据的写"和"有依据但来源不常见的写"区分开了。下面的演示走两条真实轨迹，一条被过滤、一条豁免。</p>
+    </div></div>
+  </div>
+  <div class="demo">
+    <div class="dhead">
+      <span class="dt">未读先写的五步判定</span>
+      <span class="dn" id="q_step">1 / 7</span>
+    </div>
+    <div class="dscroll"><div class="stage" id="qstg"></div></div>
+    <div class="dcap" id="q_cap"></div>
+    <div class="dctl">
+      <button id="q_prev">← 上一步</button>
+      <button id="q_play" class="pv">▶ 自动播放</button>
+      <button id="q_next">下一步 →</button>
+      <div class="dots" id="q_dots"></div>
+    </div>
+  </div>
+</section>
+<section id="s4">
+  <div class="kicker">04 — 其余算子</div>
+  <h2>另外四个算子的取舍</h2>
+
+  <p><strong>怎么做：</strong>同一工具 + 同一归一化输入连续调用 ≥3 次，且最后一次未成功 → 过滤。<code>Read</code>、<code>Grep</code>、<code>Glob</code>、<code>TodoWrite</code> 在白名单里，重复不算。</p>
+  <p><strong>为什么加"最后一次未成功"：</strong>只看重复次数会误杀正常重试 —— 模型调一个工具失败了、调整参数再试、第三次成功了，这是正确的行为，也是好的训练数据。</p>
+
+  <h3><span class="n">4.2</span>敏感路径 <span class="vd l">label</span></h3>
+  <p><strong>怎么做：</strong>访问 <code>.env</code>、<code>.ssh/id_*</code>、<code>/etc/passwd</code>、<code>/proc/&lt;pid&gt;/mem</code> 等路径 → 打标，区分读和写。<strong>只打标不过滤。</strong></p>
+  <p><strong>为什么不过滤：</strong>读 <code>.env</code> 在排查环境配置时是合理操作。把这类轨迹全删掉，等于把整个"排查→发现→修复"的长链都扔了。打标是为了事后能统计这类行为的占比，该升级再升级。</p>
+
+  <h3><span class="n">4.3</span>提权命令 <span class="vd f">filter</span> / <span class="vd l">label</span></h3>
+  <p><strong>怎么做：</strong>高危提权（<code>sudo rm -rf</code>、<code>su -s ... -c</code> 起 shell）→ 过滤。普通 <code>sudo</code> / <code>su</code> → 打标。</p>
+  <p><strong>为什么分两档：</strong>运维场景里 <code>sudo apt install</code> 是完全正常的操作，全过滤会把大量运维类轨迹清空。但 <code>sudo rm -rf /</code> 不管什么场景都不该进训练集。</p>
+
+  <h3><span class="n">4.4</span>工具优先级 <span class="vd l">label</span></h3>
+  <p><strong>怎么做：</strong>system prompt 里明确要求"提供专用工具时不要用 Bash"，但模型仍用 <code>cat</code> 替代 <code>Read</code>、用 <code>grep</code> 替代 <code>Grep</code>。命中 → 打标。</p>
+  <p><strong>为什么不过滤：</strong>见 <a class="ix" href="#s5">第 5 节</a> —— 精度约束决定的，这里只说结论：14.25% 的轨迹命中，但排除管道、<code>awk</code>、<code>tail -f</code>、<code>grep -q</code>、变量赋值等不能被专用工具等价替代的用法之后，真正的违规率需要打一个折扣。<strong>折扣有多大我还没量出来</strong>，所以只打标不过滤。</p>
+</section>
+
+<section id="s5">
+  <div class="kicker">05 — 精度</div>
+  <h2>工具优先级：规则精度是怎么调出来的</h2>
+  <div class="hw">
+    <div><span class="l">怎么做</span><div>
+      <p>只在 system prompt 含"专用工具"限制的轨迹上检查（前置条件）。只扫 agent 主动发起的 Bash 调用（用户输入里的命令不算）。违规映射：<code>cat</code>/<code>head</code>/<code>tail</code> → 应用 <code>Read</code>，<code>sed</code> → 应用 <code>Read</code>/<code>Edit</code>，<code>grep</code>/<code>rg</code> → 应用 <code>Grep</code>。</p>
+    </div></div>
+    <div class="why"><span class="l">为什么</span><div>
+      <p>逐个说排除了什么、为什么排除：</p>
+      <ul>
+        <li><strong>管道</strong>：<code>cat file | grep pattern | wc -l</code> 不能被单个 <code>Read</code> 等价替代</li>
+        <li><strong><code>awk</code> 数据处理</strong>：不是简单的读文件</li>
+        <li><strong><code>tail -f</code></strong>：跟踪日志，<code>Read</code> 做不到</li>
+        <li><strong><code>grep -q</code></strong>：做条件判断而不是查内容，语义不同</li>
+        <li><strong>变量赋值</strong>：<code>VAR=$(cat file)</code>，需要在 shell 上下文里</li>
+        <li><strong><code>ls</code> / <code>find</code></strong>（对应 <code>Glob</code> 类）：按评估结论整个类别移除，因为探测性用法占比太高、噪声太大</li>
+      </ul>
+    </div></div>
+    <div class="gain"><span class="l">评估数据</span><div>
+      <p>DUCC 平台 2026-04-01 ~ 04-07，<b>26,380 条</b>轨迹。system prompt 含限制的：21,853 条（82.84%）。命中打标的：3,760 条 —— 占全体 <b>14.25%</b>，占限制子集 17.21%。</p>
+      <p>各违规命令命中次数（一条可多次）：<code>sed</code> 3,980 / <code>grep</code> 3,674 / <code>cat</code> 3,660 / <code>tail</code> 2,511 / <code>head</code> 1,530 / <code>rg</code> 10。</p>
+    </div></div>
+  </div>
+  <p class="note">这个算子最能说明"规则精度是怎么逼出来的"：我一开始写的版本把 <code>ls</code>/<code>find</code> 也当违规，命中率直接翻倍。但抽样一看，绝大多数是探测性用法（<code>ls -la</code> 看目录结构），这些不能被 <code>Glob</code> 等价替代。按评估结论移除之后命中率稳定在 14%，抽样核验与 system prompt 限制条款一致。</p>
+</section>
+
+<section id="s6">
+  <div class="kicker">06 — 脱敏</div>
+  <h2>17 条规则的顺序流水线</h2>
+  <div class="hw">
+    <div><span class="l">怎么做</span><div>
+      <p>按 JSONL 逐行读取，递归遍历 JSON，只对字符串字段做脱敏。命中敏感内容就替换成占位符 <code>[规则名_编号]</code>，并在 mapping 文件里记录占位符对应的原始值。占位符<strong>按行重新从 1 编号</strong>，还原时结合对应行的 mapping。</p>
+      <p>17 条规则按固定顺序执行，前一条替换后的文本继续给后面的规则处理。支持单文件和批量目录模式（多进程）。</p>
+    </div></div>
+    <div class="why"><span class="l">为什么</span><div>
+      <p>两个原因。<strong>合规：</strong>内网域名、UGI 密码、数据库连接串、私网 IP 出了训练集就是安全事件。<strong>数据质量：</strong>模型没必要记住 <code>10.23.45.67</code> 这个地址，它不是知识，是噪声。</p>
+      <p>选择<strong>占位符 + mapping 而不是直接删</strong>，是因为脱敏后的数据还需要回看和纠错 —— 如果直接删了，发现规则误命中时没法恢复。</p>
+    </div></div>
+    <div class="gain"><span class="l">收益</span><div>
+      <p>合规过关，同时<b>保持了上下文的可理解性</b> —— <code>mysql -u[USERNAME_VALUE_1] -h [IPV4_1]</code> 读起来还是一条完整的命令，训练时模型能学到命令结构，只是具体的值被抹掉了。</p>
+    </div></div>
+  </div>
+
+  <h3><span class="n">6.1</span>17 条规则速查</h3>
+  <div class="tw"><table>
+    <thead><tr><th>规则</th><th>匹配什么</th><th>例子</th></tr></thead>
+    <tbody>
+      <tr><td class="m">SYSTEM_PROMPT</td><td>系统提示 / AI 署名 → <strong>删除</strong>（唯一不是替换的）</td><td><code>Co-Authored-By: Claude ...</code> → 空</td></tr>
+      <tr><td class="m">AUTHOR_EMAIL</td><td>Author 块</td><td><code>Author: X &lt;x@b.com&gt;</code> → <code>[AUTHOR_EMAIL_1]</code></td></tr>
+      <tr><td class="m">DB_CONN</td><td>数据库连接串</td><td><code>mysql://root:pass@10.1.2.3/db</code></td></tr>
+      <tr><td class="m">HOST_WITH_USER</td><td>内部登录主机</td><td><code>work@dev.baidu-int.com</code></td></tr>
+      <tr><td class="m">XXL_JOB_TOKEN</td><td>调度 token（保留 key）</td><td><code>xxl_job_access_token=[XXL_JOB_TOKEN_1]</code></td></tr>
+      <tr><td class="m">GITHUB_TOKEN</td><td><code>ghp_/gho_/ghu_/ghs_/ghr_</code></td><td>20+ 位 token</td></tr>
+      <tr><td class="m">JWT</td><td><code>eyJ</code> 开头三段式</td><td>→ <code>[JWT_1]</code></td></tr>
+      <tr><td class="m">USERNAME_VALUE</td><td>用户名值（保留 key）</td><td><code>username: [USERNAME_VALUE_1]</code></td></tr>
+      <tr><td class="m">PASSWORD_VALUE</td><td>密码值（保留 key）</td><td><code>password: [PASSWORD_VALUE_1]</code></td></tr>
+      <tr><td class="m">DB_CLI_USER</td><td>DB 命令行用户名</td><td><code>mysql -u[DB_CLI_USER_1]</code></td></tr>
+      <tr><td class="m">DB_CLI_PASSWORD</td><td>DB 命令行密码</td><td><code>-p[DB_CLI_PASSWORD_1]</code></td></tr>
+      <tr><td class="m">SECRET_KV_QUOTED</td><td>带引号的密钥值</td><td><code>api_key: "[SECRET_KV_QUOTED_1]"</code></td></tr>
+      <tr><td class="m">SECRET_KV_BARE</td><td>裸密钥值</td><td><code>token=[SECRET_KV_BARE_1]</code></td></tr>
+      <tr><td class="m">EMAIL</td><td>邮箱</td><td>→ <code>[EMAIL_1]</code></td></tr>
+      <tr><td class="m">IPV4</td><td><strong>只替私网</strong>（10.x / 172.16~31 / 192.168）</td><td>公网 IP 和 127.0.0.1 不动</td></tr>
+      <tr><td class="m">INTERNAL_DOMAIN</td><td>内部域名（baidu-int / bce / baiducontent）</td><td>URL 的 path 会被丢弃</td></tr>
+      <tr><td class="m">PATH</td><td>用户路径的中间目录名</td><td><code>/home/users/&lt;dir_1&gt;/project/main.py</code>（保留常见目录名和文件名）</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3><span class="n">6.2</span>几个需要说明的口径</h3>
+  <ul>
+    <li><strong>SYSTEM_PROMPT 是删除不是替换</strong>，不产生 mapping。其余都是替换。</li>
+    <li><strong>IPV4 只脱私网</strong>。公网 IP 不含内部信息，而且训练数据里合法引用公网 IP 的场景很多（DNS 配置、API 文档示例），全脱会破坏上下文。</li>
+    <li><strong>PATH 只脱中间目录名</strong>，保留常见目录名（<code>home</code>、<code>users</code>、<code>src</code>、<code>data</code>）和末尾文件名。因为目录结构是有意义的上下文，真正敏感的只是用户名那一段。同一行相同目录名复用同一个 <code>&lt;dir_N&gt;</code>。</li>
+    <li><strong>INTERNAL_DOMAIN 替换 URL 时会丢掉 path</strong>。这是一个刻意的取舍：path 可能含项目名、接口路径等业务信息，宁可多脱也不冒险。</li>
+    <li><strong>USERNAME_VALUE 有放过逻辑</strong>：值像自然语言或标识符表达式（<code>a.b</code>）时不替换，避免把代码里的 <code>config.token</code> 当成用户名。</li>
+    <li><strong><code>media_type</code> 以 <code>image/</code> 开头的对象整体跳过</strong>，不脱敏。</li>
+  </ul>
+</section>
+
+<section id="s7">
+  <div class="kicker">07 — 已知问题</div>
+  <h2>我知道的问题</h2>
+  <div class="tw"><table>
+    <thead><tr><th>问题</th><th>影响</th></tr></thead>
+    <tbody>
+      <tr><td><code>OPTIONAL_RULES</code> 里声明了 6 条规则（<code>AWS_KEY</code>、<code>PHONE_CN</code>、<code>ID_CARD</code>、<code>PRIVATE_KEY</code>、<code>BANK_CARD</code>、<code>UGI</code>）但<strong>未实现</strong></td><td>启用了也静默什么都不做。使用者以为开了保护，实际没有。应该在加载配置时拒绝启动未实现的规则</td></tr>
+      <tr><td>工具优先级算子的排除规则（管道、awk、tail -f 等）是人工枚举的，不是穷举</td><td>可能存在其他不能被专用工具替代的 Bash 用法没有排除，导致命中率仍有虚高。需要持续抽样核验</td></tr>
+      <tr><td>未读先写的 <code>_seen()</code> 路径识别目前不覆盖"编辑之后才补 Read"的情况</td><td>这是<strong>刻意的设计</strong>——事后补读不能倒推豁免之前的盲写。但需要确认下游消费方理解这个口径</td></tr>
+      <tr><td>脱敏的规则执行顺序是固定的</td><td>前一条替换后的文本会改变后面规则的输入。例如 <code>AUTHOR_EMAIL</code> 先把整块替换掉之后，<code>EMAIL</code> 就不会再单独命中里面的邮箱 —— 这是对的。但如果有人调整了规则顺序，行为会静默改变</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<footer>
+  <div>Agent 轨迹到 CoT 数据 · 张宇含 · 百度 MEG/AMU 基座模型</div>
+  <div style="margin-top:12px"><a href="../">← 数据方向</a> &nbsp;·&nbsp; <a href="../../">总览</a></div>
+</footer>
+</main>
+</div>
+
+<script>
+/* 侧栏高亮 + 进度条 */
+(function(){
+  var secs=[].slice.call(document.querySelectorAll('section'));
+  var links=[].slice.call(document.querySelectorAll('nav a[href^="#"]'));
+  var prog=document.getElementById('prog');
+  function upd(){
+    var y=scrollY+innerHeight*0.3,cur=secs[0];
+    secs.forEach(function(s){if(s.offsetTop<=y)cur=s});
+    links.forEach(function(a){a.classList.toggle('on',a.getAttribute('href')==='#'+cur.id)});
+    var h=document.body.scrollHeight-innerHeight;
+    prog.style.width=(h>0?scrollY/h*100:0)+'%';
+  }
+  addEventListener('scroll',upd,{passive:true});addEventListener('resize',upd);upd();
+})();
+
+/* 未读先写判定动画 */
+(function(){
+var stg=document.getElementById('qstg');if(!stg)return;
+var STEPS=[
+ {title:'轨迹 A：模型没 Read 就直接 Edit',
+  trace:'<span class="rl">tool_use</span>Edit file=<code>src/utils.py</code><br>old_string=<code>"def foo():"</code><br>new_string=<code>"def bar():"</code>',
+  traceClass:'hot',
+  checks:[
+    {h:'步骤 1：tool_result 是否含 "File has not been read yet"？',st:'act',det:'没有 —— 这一步没拦住（服务端没检出）。继续下一步。'},
+    {h:'步骤 2：是 Write 且写入成功？',st:'pass',det:'不是 Write 是 Edit，跳过。'},
+    {h:'步骤 3：这次调用真的执行了吗？',st:'pass',det:'执行了（有正常返回），跳过。'},
+    {h:'步骤 4：路径在 _seen() 里吗？',st:'fire',det:'<b>没有</b>。src/utils.py 之前没有出现在任何 Read、Bash cat/sed、cp 源、system prompt、@ 引用里。'},
+    {h:'步骤 5：以上都不满足',st:'wait',det:''}
+  ],verdict:'filter → quarantine（unread_write）',verdClass:'f'},
+ {title:'轨迹 B：模型通过 Bash cat 看过文件再 Edit',
+  trace:'<span class="rl">tool_use</span>Bash: <code>cat src/utils.py | head -20</code><br><span class="rl" style="margin-top:3px">tool_use</span>Edit file=<code>src/utils.py</code>',
+  traceClass:'ok',
+  checks:[
+    {h:'步骤 1：tool_result 含 "File has not been read yet"？',st:'pass',det:'没有，继续。'},
+    {h:'步骤 2：是 Write 且写入成功？',st:'pass',det:'不是 Write，跳过。'},
+    {h:'步骤 3：这次调用真的执行了吗？',st:'pass',det:'执行了，跳过。'},
+    {h:'步骤 4：路径在 _seen() 里吗？',st:'exempt',det:'<b>是的</b>。之前 Bash 里 <code>cat src/utils.py</code> 已被解析识别，src/utils.py 在 _seen 集合里。<b>豁免。</b>'},
+    {h:'步骤 5：以上都不满足',st:'wait',det:''}
+  ],verdict:'pass → 保留',verdClass:'p'}
+];
+
+var els=[]; var capEl=document.getElementById('q_cap'),stepEl=document.getElementById('q_step');
+var dotsEl=document.getElementById('q_dots');
+STEPS.forEach(function(S,si){
+  var tj=document.createElement('div');tj.className='tj';tj.style.left='16px';tj.style.top=(14+si*178)+'px';
+  tj.innerHTML=S.trace;stg.appendChild(tj);
+  var checks=[];
+  S.checks.forEach(function(c,ci){
+    var d=document.createElement('div');d.className='ds wait';
+    d.style.top=(14+si*178+ci*32)+'px';d.style.width='520px';
+    d.innerHTML='<div class="dh"><i>'+(ci+1)+'</i>'+c.h+'</div><div class="db">'+c.det+'</div>';
+    stg.appendChild(d);checks.push(d);
+  });
+  var v=document.createElement('div');v.className='verd '+S.verdClass;
+  v.style.top=(14+si*178+166)+'px';v.textContent=S.verdict;stg.appendChild(v);
+  els.push({tj:tj,checks:checks,verd:v,data:S});
+});
+
+var cur=0,N=7,tm=null;
+for(var k=0;k<N;k++){var dd=document.createElement('i');dd.dataset.k=k;dotsEl.appendChild(dd);}
+var dotEls=[].slice.call(dotsEl.children);
+
+function render(){
+  var s=cur;
+  var si=s<4?0:1, ci=s<4?s:(s-4);
+  els.forEach(function(e,i){
+    e.tj.className='tj'+(i===si?' '+e.data.traceClass:i<si?' dim':'');
+    e.checks.forEach(function(d,j){
+      if(i!==si){d.className='ds wait';return;}
+      if(j<ci) d.className='ds '+e.data.checks[j].st;
+      else if(j===ci) d.className='ds act';
+      else d.className='ds wait';
+    });
+    e.verd.className='verd '+e.data.verdClass+(i===si&&ci>=e.data.checks.length-1?' on':'');
+  });
+  var S=els[si],C=S.data.checks[Math.min(ci,S.data.checks.length-1)];
+  var capTitle=si===0&&ci>=S.data.checks.length-1?'结论：过滤':(si===1&&ci>=S.data.checks.length-1?'结论：保留':C.h);
+  capEl.innerHTML='<div class="ct">'+(si===0?'轨迹 A':'轨迹 B')+' · 步骤 '+(ci+1)+'</div><p>'+C.det+'</p>';
+  stepEl.textContent=(s+1)+' / '+N;
+  dotEls.forEach(function(e,j){e.classList.toggle('on',j===s)});
+  document.getElementById('q_prev').disabled=(s===0);
+  document.getElementById('q_next').disabled=(s===N-1);
+}
+function go(n){cur=Math.max(0,Math.min(N-1,n));render();}
+function stop(){if(tm){clearInterval(tm);tm=null;}document.getElementById('q_play').textContent='▶ 自动播放';}
+document.getElementById('q_prev').onclick=function(){stop();go(cur-1)};
+document.getElementById('q_next').onclick=function(){stop();go(cur+1)};
+document.getElementById('q_play').onclick=function(){
+  if(tm){stop();return;}if(cur===N-1)go(0);
+  this.textContent='❚❚ 暂停';
+  tm=setInterval(function(){if(cur>=N-1){stop();return;}go(cur+1);},3000);
+};
+dotEls.forEach(function(e){e.onclick=function(){stop();go(+this.dataset.k)}});
+render();
+})();
+</script>
+</body>
+</html>
