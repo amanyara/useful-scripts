@@ -45,6 +45,12 @@
 |------|------|
 | [`resume/index.html`](resume/index.html) | 个人作品集静态站点（纯 HTML，无外部依赖）。总览页链接到数据方向页 `resume/data/`，下设预训练数据管线（`data/pipeline/`）和 Agent 轨迹到 CoT 数据（`data/cot/`）两篇。本地预览：`cd resume && python3 -m http.server 8766`。 |
 
+### 技术分享
+
+| 页面 | 说明 |
+|------|------|
+| [`rsi_share/index.html`](rsi_share/index.html) | 技术分享「RSI：让 Agent 自己改进自己」。梳理 SkillAdam、TextGrad、MemRL、SEAL、RISE、ACE 等 12 个方法，附各方法的配图（`rsi_share/img/`）和引用论文的 arXiv 编号。纯静态单页，本地预览：`cd rsi_share && python3 -m http.server 8767`。 |
+
 ## 使用说明
 
 ### 需要自行提供环境变量的脚本

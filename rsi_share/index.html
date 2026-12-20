@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RSI：让 Agent 自己改进自己 | 技术分享</title>
+<style>
+:root{--bg:#0a1020;--panel:#111a2e;--panel2:#16213a;--line:#24334f;--text:#e8eef9;--mute:#8fa1c0;
+--cy:#4fd1ff;--vi:#9b8cff;--gr:#4ade80;--am:#fbbf24;--rd:#fb7185;
+--sans:system-ui,-apple-system,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Segoe UI",sans-serif;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#050a16;color:var(--text);font-family:var(--sans);overflow:hidden}
+.viewport{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+.stage{width:1280px;height:720px;position:relative;flex:none;transform-origin:center center;
+background:radial-gradient(900px 500px at 85% -10%,#16305a55,transparent),radial-gradient(700px 500px at -10% 110%,#2a1f5a44,transparent),var(--bg);
+box-shadow:0 20px 80px #000a;overflow:hidden}
+.slide{position:absolute;inset:0;padding:52px 68px 56px;opacity:0;visibility:hidden;transform:translateX(24px);
+transition:opacity .35s ease,transform .35s ease,visibility 0s .35s;display:flex;flex-direction:column}
+.slide.active{opacity:1;visibility:visible;transform:none;transition:opacity .35s ease,transform .35s ease}
+.slide.past{transform:translateX(-24px)}
+.kicker{font:600 15px var(--mono);letter-spacing:.14em;color:var(--cy);text-transform:uppercase;margin-bottom:10px}
+h1{font-size:60px;line-height:1.12;font-weight:800;letter-spacing:-.01em}
+h2{font-size:38px;line-height:1.2;font-weight:800;margin-bottom:6px}
+h3{font-size:21px;font-weight:700;margin-bottom:6px}
+.lead{font-size:21px;color:var(--mute);line-height:1.55;margin:8px 0 18px;max-width:1040px}
+p,li{font-size:18px;line-height:1.55}
+ul{list-style:none}
+li{padding-left:22px;position:relative;margin:7px 0}
+li::before{content:"";position:absolute;left:4px;top:.72em;width:8px;height:8px;border-radius:2px;background:var(--cy)}
+b,strong{color:#fff}
+em{color:var(--am);font-style:normal}
+code,.mono{font-family:var(--mono);font-size:.88em;background:#0c1730;border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:#bfe9ff}
+.grad{background:linear-gradient(90deg,var(--cy),var(--vi));-webkit-background-clip:text;background-clip:text;color:transparent}
+.grow{flex:1;min-height:0}
+.row{display:flex;gap:18px}
+.col{flex:1;min-width:0}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:18px 22px}
+.card p,.card li{font-size:17px}
+.card h3{color:#fff}
+.num{font:800 15px var(--mono);color:var(--bg);background:var(--cy);border-radius:8px;padding:2px 9px;margin-right:8px;vertical-align:2px}
+.foot{position:absolute;left:68px;right:68px;bottom:20px;display:flex;justify-content:space-between;color:#5d6f90;font-size:13px}
+.tag{display:inline-block;font:700 13px var(--mono);padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--mute);margin-right:6px}
+.tag.cy{color:var(--cy);border-color:#2b6a86}.tag.gr{color:var(--gr);border-color:#2a6b45}
+.tag.am{color:var(--am);border-color:#7a5d17}.tag.rd{color:var(--rd);border-color:#7d2c3c}
+.callout{border-left:4px solid var(--cy);background:#0f1d36;border-radius:0 12px 12px 0;padding:12px 18px;font-size:17px;line-height:1.55;color:#cfdbf0}
+.callout.warn{border-color:var(--am);background:#241d0c}
+.callout.bad{border-color:var(--rd);background:#2a1119}
+.callout.good{border-color:var(--gr);background:#0e2418}
+table{width:100%;border-collapse:collapse;font-size:16px}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;line-height:1.45}
+th{color:var(--mute);font:600 13px var(--mono);letter-spacing:.08em;text-transform:uppercase}
+td b{color:var(--cy)}
+.flow{display:flex;align-items:stretch;gap:0}
+.node{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:15px;line-height:1.45}
+.node h4{font-size:16px;margin-bottom:4px;color:#fff}
+.node.hl{border-color:var(--cy);box-shadow:0 0 0 1px #4fd1ff44,0 0 28px #4fd1ff22}
+.node.ok{border-color:#2a6b45}.node.no{border-color:#7d2c3c}
+.arr{flex:none;width:34px;display:flex;align-items:center;justify-content:center;color:var(--cy);font-size:22px}
+.code{font:14px/1.55 var(--mono);background:#07101f;border:1px solid var(--line);border-radius:12px;padding:14px 18px;color:#c6d6f0;white-space:pre;overflow:hidden}
+.code .c{color:#6b7fa3}.code .k{color:var(--cy)}.code .s{color:var(--gr)}.code .w{color:var(--am)}
+.bars{display:grid;grid-template-columns:150px 1fr 90px;gap:10px 14px;align-items:center;font-size:16px}
+.bar{height:26px;border-radius:7px;background:#0c1730;border:1px solid var(--line);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#2b8fb5,var(--cy))}
+.bar i.cc{background:linear-gradient(90deg,#8a5a3c,#d9895a)}.bar i.cx{background:linear-gradient(90deg,#3d7a55,#5ed38d)}
+.v{font:700 16px var(--mono);text-align:right}
+.big{font:800 64px/1 var(--sans)}
+.mute{color:var(--mute)}.sm{font-size:15px}.xs{font-size:13px}
+.mt{margin-top:14px}.mt2{margin-top:24px}
+.hud{position:fixed;left:0;right:0;bottom:0;height:3px;background:#0e1830;z-index:5}
+.hud i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cy),var(--vi));transition:width .3s}
+.nav{position:fixed;right:18px;bottom:14px;z-index:6;display:flex;gap:8px;align-items:center;font:13px var(--mono);color:#6d7fa0}
+.nav button{all:unset;cursor:pointer;width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:#0d1830cc;
+display:flex;align-items:center;justify-content:center;color:#cfe3ff;font-size:16px}
+.nav button:hover{border-color:var(--cy);color:var(--cy)}
+.nav button:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.lb{position:fixed;inset:0;background:#000d;z-index:20;display:none;align-items:center;justify-content:center;cursor:zoom-out}
+.lb.on{display:flex}.lb img{max-width:96vw;max-height:94vh;background:#fff;border-radius:6px}
+.split{display:grid;grid-template-columns:1fr 1.35fr;grid-template-rows:minmax(0,1fr);gap:20px;margin-top:4px;min-height:0}
+.split.portrait{grid-template-columns:1.35fr 1fr}
+.txt{display:flex;flex-direction:column;gap:10px;min-height:0;justify-content:center}
+.txt .card{padding:12px 18px}
+.txt .card p,.txt .card li{font-size:15px;line-height:1.5}
+.txt .card li{margin:4px 0}
+.stack{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:12px;margin-top:2px;min-height:0}
+.txt2{display:grid;grid-template-columns:1fr;gap:14px;align-items:stretch}
+.txt2 .card ul{columns:2;column-gap:28px}
+.txt2 .card li{break-inside:avoid}
+.txt2 .card{padding:9px 16px}
+.txt2 .card p,.txt2 .card li{font-size:14.5px;line-height:1.45}
+.txt2 .card li{margin:2px 0}
+.card.dl{background:#0d182d;border-style:dashed}
+.fig{margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;min-width:0;overflow:hidden}
+.fig .im{flex:none;background:#fff;border-radius:8px;overflow:hidden;line-height:0;cursor:zoom-in;box-shadow:0 6px 24px #0006}
+.fig img{display:block;width:0;height:0}
+.fig figcaption{font-size:13px;color:var(--mute);padding-top:7px;line-height:1.45;text-align:center;max-width:100%}
+.fig.missing .im{width:100%;height:200px;background:#101b31;color:#6f83a6;font:13px var(--mono);display:flex;align-items:center;justify-content:center;line-height:1.4}
+.fig.missing .im::after{content:"配图待补：" attr(data-src)}
+.toc{display:flex;flex-direction:column;gap:9px;margin-top:12px}
+.toc .sec{display:grid;grid-template-columns:52px 250px 1fr;align-items:center;gap:14px;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:14px;padding:9px 16px}
+.toc .sec.ap{background:#0b1426;border-style:dashed}
+.toc .no{font:800 24px var(--mono);color:var(--cy);text-align:center}
+.toc .st h3{margin:0;font-size:18px}
+.toc .st p{font-size:13px;color:var(--mute);line-height:1.3}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-size:15px;padding:5px 11px;border-radius:9px;border:1px solid var(--line);background:#0c1730;color:#e3ecfb;text-decoration:none;white-space:nowrap}
+.chip:hover,.chip:focus-visible{border-color:var(--cy);color:#fff;outline:none}
+.chip .m{color:var(--cy);font-size:12px;margin-right:6px}
+.chip small{color:#6d7fa0;font:12px var(--mono);margin-left:7px}
+table.speed{font-size:14px}
+.txt .card p.insp,.txt2 .card p.insp{margin-top:8px;padding-top:7px;border-top:1px dashed var(--line);font-size:13.5px;color:var(--mute)}
+table.speed td,table.speed th{padding:6px 10px}
+@media print{html,body{overflow:visible}.slide{position:relative;opacity:1;visibility:visible;transform:none;page-break-after:always}.nav,.hud{display:none}}
+</style>
+</head>
+<body>
+<div class="hud"><i id="bar"></i></div>
+<div class="viewport"><main class="stage" id="stage" aria-live="polite">
+<section class="slide active" data-title="封面">
+  <div class="grow" style="display:flex;flex-direction:column;justify-content:center">
+    <div class="kicker">Tech Share · Recursive Self-Improvement</div>
+    <h1>RSI：让 Agent<br><span class="grad">自己改进自己</span></h1>
+    <p class="lead mt2" style="max-width:960px">RSI（Recursive Self-Improvement，递归自我改进）：Agent 根据自己的执行结果，一轮轮修改自己的 Skill、记忆、Harness，甚至模型权重。<br>本次分享：RSI 是什么、要解决哪 4 个问题，以及 12 个代表方法各自怎么做。</p>
+    <div class="mt"><span class="tag cy">12 个方法</span><span class="tag">4 个核心问题</span><span class="tag">5 个开放问题</span><span class="tag am">文章解读 + 我的对照</span></div>
+  </div>
+  <div class="foot"><span>依据：知乎《RSI，正在重走深度学习的老路》（南冥有一鱼 · 青稞论文解读，2026-10-14）；配图取自各方法的原论文（arXiv），版权归原作者</span></div>
+</section>
+
+<section class="slide" data-title="目录">
+  <div class="kicker">目录 · 点击可跳转</div>
+  <h2>RSI 的 12 个方法，按 <em>4 个问题</em>组织</h2>
+  <div class="toc grow">
+    <div class="sec"><div class="no">00</div><div class="st"><h3>RSI 是什么</h3><p>循环、改进对象、四个问题</p></div>
+      <div class="chips"><a class="chip" data-goto="什么是 RSI">什么是 RSI</a><a class="chip" data-goto="四个问题">反复改 Skill 会碰到的四个问题</a></div></div>
+    <div class="sec"><div class="no">①</div><div class="st"><h3>每一轮该怎么改？</h3><p>改什么、改多少、怪哪个组件</p></div>
+      <div class="chips"><a class="chip" data-goto="SkillAdam"><span class="m">Skill</span>SkillAdam</a><a class="chip" data-goto="TextGrad"><span class="m">提示词/代码</span>TextGrad</a></div></div>
+    <div class="sec"><div class="no">②</div><div class="st"><h3>学习信号从哪来？</h3><p>没有现成标签时</p></div>
+      <div class="chips"><a class="chip" data-goto="MemRL"><span class="m">记忆</span>MemRL</a><a class="chip" data-goto="SEAL"><span class="m">权重</span>SEAL</a><a class="chip" data-goto="RISE"><span class="m">权重</span>RISE</a><a class="chip" data-goto="ACE"><span class="m">权重</span>ACE</a><a class="chip" data-goto="DMoA"><span class="m">协作</span>DMoA</a></div></div>
+    <div class="sec"><div class="no">③</div><div class="st"><h3>怎么不学偏？</h3><p>别只适用于见过的任务</p></div>
+      <div class="chips"><a class="chip" data-goto="RRSI"><span class="m">Harness</span>RRSI</a><a class="chip" data-goto="SkillEvoReg"><span class="m">Skill</span>SkillEvoReg</a><a class="chip" data-goto="TTCS"><span class="m">权重</span>TTCS</a></div></div>
+    <div class="sec"><div class="no">④</div><div class="st"><h3>怎么长期改下去？</h3><p>不丢旧能力，不越改越臃肿</p></div>
+      <div class="chips"><a class="chip" data-goto="SEEK"><span class="m">Skill 库</span>SEEK</a><a class="chip" data-goto="SkillProx"><span class="m">Skill</span>SkillProx</a></div></div>
+    <div class="sec"><div class="no">⑤</div><div class="st"><h3>总结与展望</h3><p>速查、设计灵感、开放问题</p></div>
+      <div class="chips"><a class="chip" data-goto="方法速查">12 个方法速查表</a><a class="chip" data-goto="全景图">设计灵感</a><a class="chip" data-goto="新方向">5 个开放问题</a><a class="chip" data-goto="结语">结语</a><a class="chip" data-goto="怎么读这篇文章">局限</a></div></div>
+    <div class="sec ap"><div class="no">附</div><div class="st"><h3>附录</h3><p>我的对照与参考文献</p></div>
+      <div class="chips"><a class="chip" data-goto="对照 Penguin 与 GEPA">对照 PenguinHarness / GEPA</a><a class="chip" data-goto="可以直接抄的作业">六条可抄的作业</a><a class="chip" data-goto="参考文献">参考文献</a></div></div>
+  </div>
+  <div class="foot"><span>每个方法一页：做法要点 + 原论文配图；小标签是该方法改进的对象</span></div>
+</section>
+
+<section class="slide" data-title="什么是 RSI">
+  <div class="kicker">00 · 什么是 RSI</div>
+  <h2>一个不断重复的循环：<em>做 → 评 → 改 → 留</em></h2>
+  <div class="flow mt" style="margin-top:10px">
+    <div class="node"><h4>① 执行任务</h4>Agent 带着当前的 Skill / 记忆 / Harness / 权重去做一批任务</div>
+    <div class="arr">→</div>
+    <div class="node"><h4>② 拿到信号</h4>分数、测试结果、文字反馈、奖励，或自己构造的信号</div>
+    <div class="arr">→</div>
+    <div class="node hl"><h4>③ 修改自己</h4>改写 Skill 文本、更新记忆的价值估计，或直接更新权重</div>
+    <div class="arr">→</div>
+    <div class="node ok"><h4>④ 决定是否保留</h4>多数方法会先验证，变好才写回，否则撤回；然后进入下一轮</div>
+  </div>
+  <div class="g2 grow" style="margin-top:16px;align-content:start;grid-template-columns:1.25fr 1fr">
+    <div class="card">
+      <h3>被改进的对象（本次 12 个方法覆盖）</h3>
+      <table style="font-size:15px">
+        <tr><td style="width:150px"><b>Skill</b></td><td>SkillAdam · SkillEvoReg · SEEK · SkillProx</td></tr>
+        <tr><td><b>提示词 / 代码</b></td><td>TextGrad</td></tr>
+        <tr><td><b>记忆的检索</b></td><td>MemRL</td></tr>
+        <tr><td><b>Harness</b></td><td>RRSI</td></tr>
+        <tr><td><b>多 Agent 协作</b></td><td>DMoA</td></tr>
+        <tr><td><b>模型权重</b></td><td>SEAL · RISE · ACE · TTCS</td></tr>
+      </table>
+    </div>
+    <div class="card" style="border-color:var(--cy)">
+      <h3>「递归」指什么</h3>
+      <p class="sm">不只是反复改进，<b>改进者自己也可以被改进</b>。</p>
+      <p class="sm mt">例：SEAL 里，模型用自己写的训练材料更新自己，同时还在学习怎样把这些材料写得更好。</p>
+      <p class="sm mt mute">这也带来 RSI 特有的难点：要防止改进过程本身跑偏。</p>
+    </div>
+  </div>
+  <div class="foot"><span>归纳自知乎文章与各方法原论文；「被改进的对象」为我按文章内容整理</span></div>
+</section>
+
+<section class="slide" data-title="四个问题">
+  <div class="kicker">00 · 一个具体的例子</div>
+  <h2>让 Agent 反复更新自己的 Skill，会碰到<em>四个问题</em></h2>
+  <p class="lead" style="margin-bottom:12px">前几轮立竿见影；越往后，怎么改、靠什么改、改偏、改乱的问题都会出现。本次 12 个方法就按这四个问题组织。</p>
+  <div class="g2 grow" style="align-content:start;gap:12px 18px">
+    <div class="card" style="padding:12px 20px"><h3><span class="num">①</span>每一轮该怎么改？</h3>
+      <p class="sm mute">每轮整份重写，改对的地方下一轮又被改掉；任务失败了，也不知道该怪哪个组件。</p>
+      <p class="sm mt" style="margin-top:8px"><code>SkillAdam</code> <code>TextGrad</code></p></div>
+    <div class="card" style="padding:12px 20px"><h3><span class="num">②</span>学习信号从哪来？</h3>
+      <p class="sm mute">很多任务没有标准答案，或只有「对 / 错」这种很粗的反馈。</p>
+      <p class="sm mt" style="margin-top:8px"><code>MemRL</code> <code>SEAL</code> <code>RISE</code> <code>ACE</code> <code>DMoA</code></p></div>
+    <div class="card" style="padding:12px 20px"><h3><span class="num">③</span>怎么不学偏？</h3>
+      <p class="sm mute">换一批新任务，效果就下滑：Skill 里写的是针对见过任务的特殊处理。</p>
+      <p class="sm mt" style="margin-top:8px"><code>RRSI</code> <code>SkillEvoReg</code> <code>TTCS</code></p></div>
+    <div class="card" style="padding:12px 20px"><h3><span class="num">④</span>怎么长期改下去？</h3>
+      <p class="sm mute">早期能做好的任务反而做错；Skill 从一页涨到十几页，很多条目加进去后再没起过作用。</p>
+      <p class="sm mt" style="margin-top:8px"><code>SEEK</code> <code>SkillProx</code></p></div>
+  </div>
+  <div class="foot"><span>来源：知乎文章开篇示例与章节结构</span></div>
+</section>
+
+<section class="slide" data-title="SkillAdam">
+  <div class="kicker">问题 ① 每一轮怎么改 · SkillAdam</div>
+  <h2>SkillAdam：<em>改什么、改多少</em>，让历史说了算</h2>
+  <div class="stack grow">
+    <figure class="fig"><div class="im" data-src="img/skilladam.png"><img src="img/skilladam.png" alt="SkillAdam" onerror="this.closest('.fig').classList.add('missing')"></div>
+      <figcaption>论文原图 Figure 1：左，以往类 SGD 的方法按预设规则修改；右，SkillAdam 用优化记忆与基于波动的编辑预算决定改什么、改多少。</figcaption></figure>
+    <div class="txt2">
+      <div class="card"><span class="tag cy">RSI · SkillAdam</span><span class="tag">改进对象：Skill</span>
+        <ul>
+          <li><b>痛点</b>：以往按预设规则决定改什么，每轮常把整份 Skill 重写，改对的地方下一轮可能又被改掉</li>
+          <li><b>优化记忆</b>：记录发现过的问题、尝试过的修改及结果，后续修订可复用</li>
+          <li><b>编辑预算</b>：比较修订前后表现。收益在不同案例上差异大，就缩小下一轮改动范围；收益一致，允许更大范围</li>
+        </ul>
+        <p class="insp">设计灵感 · Adam 优化器：平均历史梯度让方向更稳，按梯度波动调整步长</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>出处：SkillAdam，arXiv 2609.08944；配图为该论文 Figure 1(a)(b)</span></div>
+</section>
+
+<section class="slide" data-title="TextGrad">
+  <div class="kicker">问题 ① 每一轮怎么改 · TextGrad</div>
+  <h2>TextGrad：把「该怪哪个组件」变成<em>文字梯度</em></h2>
+  <div class="split portrait grow">
+    <div class="txt">
+      <div class="card"><span class="tag cy">RSI · TextGrad</span><span class="tag">改进对象：提示词 / 代码</span>
+        <ul>
+          <li><b>问题</b>：任务失败了，是检索指令、提取代码，还是汇总提示的锅？</li>
+          <li>语言模型按评估要求，给最终答案写一段<b>文字评价</b></li>
+          <li>沿系统往回，每步结合这一步的输入、输出与后面传回的评价，写出上游该怎么改</li>
+          <li>优化器据此改写提示词、代码等变量</li>
+        </ul>
+        <p class="insp">设计灵感 · 反向传播：从损失往回逐层传，算出每个参数该怎么调</p></div>
+    </div>
+    <figure class="fig"><div class="im" data-src="img/textgrad.png"><img src="img/textgrad.png" alt="TextGrad" onerror="this.closest('.fig').classList.add('missing')"></div>
+      <figcaption>论文原图 Figure 1(a,b)：反向传播是深度学习的驱动力；黑盒 AI 构成的复合系统没有梯度，但可以为文字反馈构造类似的反向传播，这是 TextGrad 的基础。图中还含 PyTorch 式的抽象 (c) 与多种应用 (d–g)。点击可放大。</figcaption></figure>
+  </div>
+  <div class="foot"><span>出处：TextGrad，arXiv 2406.07496；配图为该论文 Figure 1</span></div>
+</section>
+
+<section class="slide" data-title="MemRL">
+  <div class="kicker">问题 ② 学习信号从哪来 · MemRL</div>
+  <h2>MemRL：从奖励中学会<em>挑记忆</em></h2>
+  <div class="split grow">
+    <div class="txt">
+      <div class="card"><span class="tag cy">RSI · MemRL</span><span class="tag">改进对象：记忆的检索</span>
+        <ul>
+          <li><b>痛点</b>：按语义相似度找旧记录当参考，但相似不一定有用，有时反而干扰</li>
+          <li>给每条记忆额外记一个<b>效用值 Q</b>：用上它之后任务通常完成得好不好</li>
+          <li>两步检索：先按相似度召回候选，再综合相似度和 Q 挑出真正给 Agent 用的几条</li>
+          <li>任务成功则上调这次用到的记忆的 Q，失败则下调</li>
+          <li>语言模型参数不变，被改进的是「挑记忆的方式」</li>
+        </ul>
+        <p class="insp">设计灵感 · 强化学习的价值估计：每拿到一次奖励，就修正对应选择的价值</p></div>
+    </div>
+    <figure class="fig"><div class="im" data-src="img/memrl.png"><img src="img/memrl.png" alt="MemRL" onerror="this.closest('.fig').classList.add('missing')"></div>
+      <figcaption>论文原图 Figure 3：MemRL 总览。上，端到端学习循环；下，两阶段检索（先按相似度召回，再按效用 Q 排序）与记忆项 / 效用值的更新。</figcaption></figure>
+  </div>
+  <div class="foot"><span>出处：MemRL，arXiv 2601.03192；配图为该论文 Figure 3</span></div>
+</section>
+
+<section class="slide" data-title="SEAL">
+  <div class="kicker">问题 ② 学习信号从哪来 · SEAL</div>
+  <h2>SEAL：模型自己写训练材料，<em>学会怎么学</em></h2>
+  <div class="stack grow">
+    <figure class="fig"><div class="im" data-src="img/seal.svg"><img src="img/seal.svg" alt="SEAL" onerror="this.closest('.fig').classList.add('missing')"></div>
+      <figcaption>论文原图 Figure 1：SEAL 总览。每个 RL 外层循环里，模型生成候选 self-edit（SE，即如何更新权重的指令），应用更新、在下游任务上评估，用得到的奖励改进生成 SE 的策略。</figcaption></figure>
+    <div class="txt2">
+      <div class="card"><span class="tag cy">RSI · SEAL</span><span class="tag">改进对象：模型权重</span>
+        <ul>
+          <li><b>问题</b>：给模型一段新材料，怎样让它真把材料学进参数？直接拿原文微调，效果有限</li>
+          <li>读完材料，模型先<b>自己写训练材料</b>（self-edit，SE，如若干推论），再用它微调自己，然后不看原文回答相关问题</li>
+          <li>每次写几份不同的 SE，分别微调、测试，留下答得更好的，再训练模型以后多写这样的 SE</li>
+          <li><b>两层学习</b>：内层用 SE 更新参数，外层改进「写 SE」的能力</li>
+        </ul>
+        <p class="insp">设计灵感 · 元学习：在许多任务上反复学习，改进「学习方式」本身</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>出处：SEAL（Self-Adapting Language Models），arXiv 2506.10943；配图为该论文 Figure 1</span></div>
+</section>
+
+<section class="slide" data-title="RISE">
+  <div class="kicker">问题 ② 学习信号从哪来 · RISE</div>
+  <h2>RISE：自己<em>外推出老师</em>，再蒸馏给自己</h2>
+  <div class="split grow">
+    <div class="txt">
+      <div class="card"><span class="tag cy">RSI · RISE</span><span class="tag">改进对象：模型权重</span>
+        <ul>
+          <li><b>场景</b>：用强化学习训练做数学题，只看最终答案对错，信号很粗，不知道哪几步写得好</li>
+          <li>蒸馏的信号细得多（教师逐位置告诉下一个词怎么写），但需要比学生强、风格又相近的教师</li>
+          <li>做法：一次 RL 更新后，把参数沿更新方向<b>再外推一段</b>（也可对输出外推），得到预计更强的模型当教师来蒸馏学生</li>
+          <li>每轮：RL 更新 → 外推出教师 → 蒸馏。教师由学生自己外推而来，分布接近，学得来</li>
+        </ul>
+        <p class="insp">设计灵感 · 知识蒸馏：学生模仿教师对每个候选输出的概率</p></div>
+    </div>
+    <figure class="fig"><div class="im" data-src="img/rise.png"><img src="img/rise.png" alt="RISE" onerror="this.closest('.fig').classList.add('missing')"></div>
+      <figcaption>论文原图 Figure 1(b)：RISE 训练循环。① 生成 rollout，② 用 RLVR 更新，③ 外推出教师，④ 蒸馏改进学生，循环往复。</figcaption></figure>
+  </div>
+  <div class="foot"><span>出处：RISE，arXiv 2609.05295；配图为该论文 Figure 1(b)</span></div>
+</section>
+
+<section class="slide" data-title="ACE">
+  <div class="kicker">问题 ② 学习信号从哪来 · ACE</div>
+  <h2>ACE：同一个模型，轮流当<em>求解器和对抗者</em></h2>
+  <div class="stack grow">
+    <figure class="fig"><div class="im" data-src="img/ace.png"><img src="img/ace.png" alt="ACE" onerror="this.closest('.fig').classList.add('missing')"></div>
+      <figcaption>论文原图 Figure 2：ACE 总览。同一个 LLM 在 Solver（生成候选代码）与 Adversary（生成对抗性测试输入）间交替；真实测试与对抗测试上的执行结果构成「执行布尔表」，用于过滤代码做 SFT，并构造偏好以 KTO 优化对抗者；多轮重复即递归自我改进。</figcaption></figure>
+    <div class="txt2">
+      <div class="card"><span class="tag cy">RSI · ACE（代码生成）</span><span class="tag">改进对象：模型权重</span>
+        <ul>
+          <li><b>痛点</b>：验证器写的测试往往只确认常见输入能跑对，求解器稍强就测不出残余错误</li>
+          <li>求解器生成候选程序；对抗者专门造能触发报错、崩溃或跑不完的测试输入</li>
+          <li>已有正确性测试 + 生成的输入一起评估程序，筛出的程序用来微调求解器</li>
+          <li>偏好信号：能让<b>一部分</b>候选失败、另一部分仍成功的测试更受青睐</li>
+        </ul>
+        <p class="xs mute" style="margin-top:6px">命名提醒：与 PenguinHarness 工具包里的 ACE（Agentic Context Engineering）不是同一个。</p>
+        <p class="insp">设计灵感 · 对抗学习：一方完成任务、一方专找破绽，轮流更新</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>出处：ACE（对抗式单测生成），arXiv 2605.16299；配图为该论文 Figure 2</span></div>
+</section>
+
+<section class="slide" data-title="DMoA">
+  <div class="kicker">问题 ② 学习信号从哪来 · DMoA</div>
+  <h2>DMoA：不固定协作结构，让系统<em>学会安排谁上场</em></h2>
+  <div class="split grow">
+    <div class="txt">
+      <div class="card"><span class="tag cy">RSI · DMoA</span><span class="tag">改进对象：多 Agent 协作方式</span>
+        <ul>
+          <li>多数多 Agent 系统事先固定协作结构（谁先做、谁交给谁，图 a b c），相当于用固定规则合并结果</li>
+          <li>DMoA 有一个 <b>Agent 池</b>：每个 Agent 由不同模型、角色、工具组合而成</li>
+          <li>每一步由<b>路由器</b>据问题和已有上下文，挑少数 Agent 参与（图 d）；回答汇入下一步上下文，最后总结器给答案</li>
+          <li>路由器训练不需要标注答案，底层语言模型全程不变</li>
+        </ul>
+        <p class="insp">设计灵感 · 集成学习：多个模型各自预测再合并，可训练一个模块决定更信谁</p></div>
+    </div>
+    <figure class="fig"><div class="im" data-src="img/dmoa.png"><img src="img/dmoa.png" alt="DMoA" onerror="this.closest('.fig').classList.add('missing')"></div>
+      <figcaption>论文原图 Figure 1：现有多 Agent 系统存在固定拓扑 (a)(c) 或逐轮重复 (a)(b)；(c) 的 MoA 虽有跨 Agent 交互，仍是 Agent 数与层数固定的静态结构。(d) 是期望的自适应 MoA：每一步灵活决定 Agent 数，并随步数自适应扩展。</figcaption></figure>
+  </div>
+  <div class="foot"><span>出处：DMoA，arXiv 2605.15706；配图为该论文 Figure 1</span></div>
+</section>
+
+<section class="slide" data-title="RRSI">
+  <div class="kicker">问题 ③ 怎么不学偏 · RRSI</div>
+  <h2>RRSI：Harness 演化时<em>少改、慎留</em></h2>
+  <div class="split grow">
+    <div class="txt">
+      <div class="card"><span class="tag cy">RSI · RRSI</span><span class="tag">改进对象：Harness</span>
+        <ul>
+          <li><b>观察</b>：旧方法在用于改进的任务上涨不少，换到没见过的任务，提升多半保不住，有的还不如改进前</li>
+          <li>逐步减少每次提案允许的独立修改数，限制一轮反馈能引入多少变化</li>
+          <li>多次没带来收益的组件，列为待删除对象</li>
+          <li>筛选候选时，执行成本增加必须有任务表现的提升来支撑</li>
+          <li>只针对某个基准写的修改会被筛掉</li>
+        </ul>
+        <p class="insp">设计灵感 · 正则化：在损失外加复杂度惩罚，抑制过拟合</p></div>
+    </div>
+    <figure class="fig"><div class="im" data-src="img/rrsi.png"><img src="img/rrsi.png" alt="RRSI" onerror="this.closest('.fig').classList.add('missing')"></div>
+      <figcaption>论文原图 Figure 2：RRSI 总览。它正则化的是搜索轨迹，而不是限制可编辑的空间：提案侧的约束控制每轮的搜索容量，选择侧的约束决定哪些修改能留下。</figcaption></figure>
+  </div>
+  <div class="foot"><span>出处：RRSI，arXiv 2609.24972；配图为该论文 Figure 2</span></div>
+</section>
+
+<section class="slide" data-title="SkillEvoReg">
+  <div class="kicker">问题 ③ 怎么不学偏 · SkillEvoReg</div>
+  <h2>SkillEvoReg：带着<em>残缺的 Skill</em> 去改 Skill</h2>
+  <div class="stack grow">
+    <figure class="fig"><div class="im" data-src="img/skillevoreg.png"><img src="img/skillevoreg.png" alt="SkillEvoReg" onerror="this.closest('.fig').classList.add('missing')"></div>
+      <figcaption>论文原图 Figure 2：SkillEvoReg 总览。三个正则项分别作用于更新生成、Skill 复杂度和行为验证。</figcaption></figure>
+    <div class="txt2">
+      <div class="card"><span class="tag cy">RSI · SkillEvoReg</span><span class="tag">改进对象：Skill</span>
+        <ul>
+          <li>① 随机屏蔽当前 Skill 的一部分指令或操作步骤</li>
+          <li>② Agent 带着<b>不完整</b>的 Skill 执行训练任务</li>
+          <li>③ 更新器根据执行记录提出修订</li>
+          <li>④ 恢复被屏蔽的内容，把修改整合回完整 Skill</li>
+          <li>目的：减少修改 Skill 时对某些原有指令的过度依赖</li>
+          <li>同时像 RRSI 一样，限制 Skill 不必要的增长</li>
+        </ul>
+        <p class="insp">设计灵感 · Dropout：训练时随机屏蔽部分单元，降低对特定组合的依赖</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>出处：SkillEvoReg，arXiv 2609.30861；配图为该论文 Figure 2</span></div>
+</section>
+
+<section class="slide" data-title="TTCS">
+  <div class="kicker">问题 ③ 怎么不学偏 · TTCS</div>
+  <h2>TTCS：为难题造<em>难度合适的变体</em></h2>
+  <div class="split grow">
+    <div class="txt">
+      <div class="card"><span class="tag cy">RSI · TTCS</span><span class="tag">改进对象：模型权重</span>
+        <ul>
+          <li><b>情境</b>：只有一批难题、没有标准答案。只能多次回答取出现最多的当「正确答案」；题太难时，最多的答案往往也是错的</li>
+          <li>问题合成器保留原题解题思路，改对象、情境或条件，生成新题</li>
+          <li>「难度合适」：新题多次回答里约<b>一半</b>与多数答案一致，合成器奖励最高；太易太难奖励都低</li>
+          <li>模型在原题和新题上同时训练，模型和合成器一起变强</li>
+        </ul>
+        <p class="insp">设计灵感 · 数据增强：不改本质地变换样例，让模型多见几种样子</p></div>
+    </div>
+    <figure class="fig"><div class="im" data-src="img/ttcs.png"><img src="img/ttcs.png" alt="TTCS" onerror="this.closest('.fig').classList.add('missing')"></div>
+      <figcaption>论文原图 Figure 2：TTCS 总览，协同演化的测试时训练框架。(a) 合成器训练：基于测试题合成新题，用问题质量奖励经 GRPO 优化；(b) 求解器训练：在测试题与合成题的混合上做在线自演化，用自一致性奖励经 GRPO 更新。</figcaption></figure>
+  </div>
+  <div class="foot"><span>出处：TTCS，arXiv 2601.22628；配图为该论文 Figure 2</span></div>
+</section>
+
+<section class="slide" data-title="SEEK">
+  <div class="kicker">问题 ④ 怎么长期改下去 · SEEK</div>
+  <h2>SEEK：每次改 Skill，都要<em>过一遍历史案例</em></h2>
+  <div class="stack grow">
+    <figure class="fig"><div class="im" data-src="img/seek.png"><img src="img/seek.png" alt="SEEK" onerror="this.closest('.fig').classList.add('missing')"></div>
+      <figcaption>论文原图 Figure 2：SEEK 总览。外部 Skill 库存放显式评估知识，Skill 路由器与列表式评估器学习为每个查询选择并应用相关知识；人工对齐的监督训练这两个模型组件，经审核的线上反馈驱动 Skill 库的「回放门控演化」。</figcaption></figure>
+    <div class="txt2">
+      <div class="card"><span class="tag cy">RSI · SEEK（快手搜索评估）</span><span class="tag">改进对象：Skill 库</span>
+        <ul>
+          <li>用语言模型判断一页搜索结果好不好并指出问题；标准多且常变，写成一条条 Skill 存库，每次只取相关几条</li>
+          <li>人工复核发现某类总判错，就改对应 Skill，但可能让原来判对的变成判错</li>
+          <li>准备一组<b>人工确认过的固定历史案例</b>：每次修改后，既看新情况是否判得更准，也把这组案例重判一遍</li>
+          <li>新情况更准、历史案例基本没变差，才写回 Skill 库</li>
+        </ul>
+        <p class="insp">设计灵感 · 持续学习中的回放：学新东西时混入旧样例，防止遗忘</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>出处：SEEK，arXiv 2609.29803；配图为该论文 Figure 2</span></div>
+</section>
+
+<section class="slide" data-title="SkillProx">
+  <div class="kicker">问题 ④ 怎么长期改下去 · SkillProx</div>
+  <h2>SkillProx：改完之后，专门给 Skill <em>瘦身</em></h2>
+  <div class="stack grow">
+    <figure class="fig"><div class="im" data-src="img/skillprox.png"><img src="img/skillprox.png" alt="SkillProx" onerror="this.closest('.fig').classList.add('missing')"></div>
+      <figcaption>论文原图 Figure 1：SkillProx 流程。前向阶段迭代地执行、诊断并修补当前 Skill，用同批重执行接受有益更新或回滚被拒绝的更新；后向阶段在固定验证集上审计各知识单元的效用，做带验证门的整合、降级或删除。</figcaption></figure>
+    <div class="txt2">
+      <div class="card"><span class="tag cy">RSI · SkillProx</span><span class="tag">改进对象：Skill</span>
+        <ul>
+          <li>修订完成后，专门做一次简化</li>
+          <li>把 Skill 拆成单元（某一节指令、某份参考资料）</li>
+          <li>每次去掉一个单元，在验证任务上重跑，看效果变化</li>
+          <li>几乎不受影响的单元成为简化对象：直接删、把有用部分并入别的章节，或压缩成简短步骤</li>
+          <li>保留条件：确实变短、结构没坏、验证表现没明显下降，否则撤回</li>
+        </ul>
+        <p class="insp">设计灵感 · 剪枝：估计各部分重要性，删掉不重要的再补训</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>出处：SkillProx，arXiv 2608.07449；配图为该论文 Figure 1</span></div>
+</section>
+
+<section class="slide" data-title="方法速查">
+  <div class="kicker">⑤ 总结 · 12 个方法速查</div>
+  <h2>一张表看完：<em>改什么，怎么改</em></h2>
+  <table class="speed">
+    <tr><th style="width:120px">方法</th><th style="width:210px">改进的对象</th><th>一句话</th><th style="width:150px">设计灵感</th></tr>
+    <tr><td><b>SkillAdam</b></td><td>Skill</td><td>用优化记忆和编辑预算，决定每轮改什么、改多少</td><td class="mute">优化器（Adam）</td></tr>
+    <tr><td><b>TextGrad</b></td><td>提示词、代码等系统变量</td><td>文字评价当损失，逐步反传成对各组件的修改意见</td><td class="mute">反向传播</td></tr>
+    <tr><td><b>MemRL</b></td><td>记忆的检索方式</td><td>给每条记忆记效用 Q，按奖励更新，按相似度加 Q 选记忆</td><td class="mute">强化学习（价值估计）</td></tr>
+    <tr><td><b>SEAL</b></td><td>模型权重</td><td>自己写训练材料微调自己，并学会写更好的材料</td><td class="mute">元学习</td></tr>
+    <tr><td><b>RISE</b></td><td>模型权重</td><td>RL 更新后沿更新方向外推出教师，再蒸馏回学生</td><td class="mute">蒸馏</td></tr>
+    <tr><td><b>ACE</b></td><td>模型权重（求解器与对抗者）</td><td>同一模型轮流写代码、造能击穿代码的测试</td><td class="mute">对抗学习</td></tr>
+    <tr><td><b>DMoA</b></td><td>Agent 间的协作方式（路由器）</td><td>每一步由路由器从 Agent 池挑少数 Agent 参与</td><td class="mute">集成学习</td></tr>
+    <tr><td><b>RRSI</b></td><td>Harness</td><td>限制每轮修改数、删无效组件，成本上升须换来收益</td><td class="mute">正则化（复杂度控制）</td></tr>
+    <tr><td><b>SkillEvoReg</b></td><td>Skill</td><td>随机屏蔽部分 Skill 后再修订，并限制 Skill 增长</td><td class="mute">正则化（Dropout）</td></tr>
+    <tr><td><b>TTCS</b></td><td>模型权重（求解器与合成器）</td><td>为难题合成难度合适的变体题，和原题一起训练</td><td class="mute">数据增强</td></tr>
+    <tr><td><b>SEEK</b></td><td>Skill 库</td><td>每次改 Skill，都要重判一组固定的历史案例</td><td class="mute">持续学习（回放）</td></tr>
+    <tr><td><b>SkillProx</b></td><td>Skill</td><td>逐单元消融，删掉或压缩贡献小的部分</td><td class="mute">剪枝</td></tr>
+  </table>
+  <div class="foot"><span>依据：知乎文章对各方法的描述；「改进的对象」一列为我按文章内容归纳</span></div>
+</section>
+
+<section class="slide" data-title="全景图">
+  <div class="kicker">⑤ 总结 · 设计灵感（综述原图）</div>
+  <h2>回头看：这些方法的不少设计，<em>来自经典学习机制</em></h2>
+  <div class="fig grow" style="margin-top:8px"><div class="im" data-src="img/overview.svg"><img src="img/overview.svg" alt="经典学习机制与 RSI 方法的对应" onerror="this.closest('.fig').classList.add('missing')"></div>
+    <figcaption>综述 Figure 4：每个面板把一种学习机制（优化器、反向传播、强化学习、正则化、回放、剪枝等）连到它在 RSI 里的用法。这也是知乎原文的主线。点击图片可放大。</figcaption></div>
+  <div class="foot"><span>配图：综述 arXiv 2610.14625 Figure 4</span></div>
+</section>
+
+<section class="slide" data-title="新方向">
+  <div class="kicker">⑤ 总结 · 文章提出的 5 个开放问题（综述原图）</div>
+  <h2>RSI 还有哪些<em>没解决的问题</em></h2>
+  <div class="split grow" style="grid-template-columns:1fr 1.45fr">
+    <div class="txt">
+      <table style="font-size:14px">
+        <tr><th style="width:130px">机制</th><th>在 RSI 里的问题（文章列为开放问题）</th></tr>
+        <tr><td><b>彩票假说</b></td><td>开始自我改进时真需要那么多 Skill 和代码吗？能否找到更精简、仍能持续改进的起点？</td></tr>
+        <tr><td><b>对抗式 Dropout</b></td><td>不随机屏蔽，而专门屏蔽 Agent 最依赖的那部分 Skill，逼它找别的办法？</td></tr>
+        <tr><td><b>可塑性</b></td><td>Agent 一直用自己生成的数据训练自己，会不会越来越学不会新方法？</td></tr>
+        <tr><td><b>Freeze-Thaw 贝叶斯优化</b></td><td>多条改进分支并行（如 <code>DGM</code> 维护 Agent 档案，不断挑版本接着改）时，能否按前几轮预测后续进步，决定继续或暂停？</td></tr>
+        <tr><td><b>模块化演化</b></td><td>现有 <code>ModularRSI</code> 是先划好模块再分别改进。Skill 能否在任务变化中自己拆成可复用模块？</td></tr>
+      </table>
+    </div>
+    <figure class="fig"><div class="im" data-src="img/newdirections.png"><img src="img/newdirections.png" alt="新方向" onerror="this.closest('.fig').classList.add('missing')"></div>
+      <figcaption>综述 Figure 5：拓宽 RSI 的灵感来源。左，深度学习（彩票假说、对抗式 Dropout、保持可塑性）；中，更广的机器学习（贝叶斯优化）；右，进化算法。</figcaption></figure>
+  </div>
+  <div class="foot"><span>出处：文章第五章；综述 arXiv 2610.14625 Figure 5；DGM 2505.22954，ModularRSI 2609.14857</span></div>
+</section>
+
+<section class="slide" data-title="结语">
+  <div class="kicker">⑤ 总结 · 结语</div>
+  <h2>RSI 的核心：<em>改进者自己也在被改进</em></h2>
+  <div class="g2 grow" style="margin-top:12px;align-content:start">
+    <div class="card">
+      <h3>12 个方法，回答的是同四个问题</h3>
+      <ul>
+        <li>每一轮怎么改：控制改动范围，找准该改的组件</li>
+        <li>学习信号从哪来：价值估计、自写材料、自我外推、对抗、路由</li>
+        <li>怎么不学偏：少改慎留、扰动检验、合成变体题</li>
+        <li>怎么长期改下去：固定回放集把关、定期瘦身</li>
+      </ul>
+    </div>
+    <div class="card" style="border-color:var(--cy)">
+      <h3>RSI 比一般训练更难的地方</h3>
+      <p class="sm">普通训练里，优化器是固定的，不会在训练中修改自己。<br>RSI 里，改进过程本身也会被改进：SEAL 的模型既用自己写的训练材料更新自己，又在学怎么把材料写得更好。</p>
+      <p class="sm mt">「递归」说的就是这个。也因此，<b>防止改进过程本身跑偏</b>是 RSI 的关键问题。</p>
+    </div>
+  </div>
+  <div class="foot"><span>来源：文章结语</span></div>
+</section>
+
+<section class="slide" data-title="怎么读这篇文章">
+  <div class="kicker">⑤ 总结 · 怎么读这篇文章</div>
+  <h2>这是一张<em>有用的地图</em>，不是证明</h2>
+  <div class="g2 grow" style="margin-top:12px;align-content:start;gap:14px">
+    <div class="callout warn"><b>类比是启发，不是等价。</b>神经网络参数是连续的、有梯度的数学保证；Skill 是文本，「梯度」「Dropout」「步长」在文本空间里只是借用思想，效果不能直接照搬。</div>
+    <div class="callout warn"><b>文章基本没给量化结果。</b>它解释每个方法的机制，但各方法相对基线提升多少，要去看原论文。</div>
+    <div class="callout"><b>我的核对范围有限。</b>我把文章引用的 15 篇论文标题都对上了 arXiv 编号（见最后一页），但没有读各论文全文，机制描述都是转述文章。</div>
+    <div class="callout"><b>留意立场。</b>文章末尾附的 <code>Prism-Shadow/awesome-rsi</code>，GitHub 组织名与 PenguinHarness 的 <code>Prism-Shadow</code> 相同。作者是否隶属该组织，我没有查证。</div>
+    <div class="callout"><b>很多论文很新。</b>多数编号在 2026 年 5 月之后，未必经过充分同行评审或独立复现。</div>
+    <div class="callout"><b>范围是「方法综述」。</b>文章没有回答哪种方法在实际工程里最划算。</div>
+  </div>
+  <div class="foot"><span>—</span></div>
+</section>
+
+<section class="slide" data-title="对照 Penguin 与 GEPA">
+  <div class="kicker">附录 A · 我的对照 · 非文章观点</div>
+  <h2>把这张地图，放到<em>前两次分享的东西</em>上</h2>
+  <p class="lead" style="margin-bottom:8px">依据：我读过的 PenguinHarness 文档与 GEPA 论文；对照与判断是我的，请当作讨论起点。</p>
+  <table style="font-size:15px">
+    <tr><th style="width:150px">机制</th><th>PenguinHarness 默认循环（文档所述）</th><th>GEPA（论文所述）</th></tr>
+    <tr><td><b>改多少</b></td><td>每轮一个可证伪假设、一处有边界的改动（固定的小步长，未见自适应预算）</td><td>每轮只改一个模块的 prompt，轮流选模块</td></tr>
+    <tr><td><b>归因</b></td><td>读每题分数与关联 Trace 诊断缺口</td><td>读轨迹与评测文字反馈，对模块做隐式归因（TextGrad 同类思路）</td></tr>
+    <tr><td><b>不退化的门</b></td><td>候选分数须<b>严格高于</b>参照才保留，否则回滚；每次评估整套固定 Benchmark，近似回放</td><td>minibatch 上变好才去验证集全量评估；Pareto 前沿保留各样例上的「赢家」</td></tr>
+    <tr><td><b>防过拟合</b></td><td>Optimizer 看不到 rubric/Gold；内置 GDPevo 有 train/test 配对。默认循环里强制留出集检查，我没看到</td><td>训练/验证分离；论文报告了泛化差距</td></tr>
+    <tr><td><b>剪枝</b></td><td>我读到的文档里没有专门的瘦身步骤（<code>continual-learning</code> 插件我没细读，不下结论）</td><td>论文称优化后的 prompt 比 MIPROv2 的更短，但那不是主动剪枝</td></tr>
+  </table>
+  <div class="foot"><span>PenguinHarness：docs/self-improvement、tools；GEPA：arXiv 2507.19457</span></div>
+</section>
+
+<section class="slide" data-title="可以直接抄的作业">
+  <div class="kicker">附录 B · 我的归纳 · 来自上文各方法</div>
+  <h2>自己做 RSI，<em>六条可以先抄</em>的作业</h2>
+  <div class="g3 grow" style="margin-top:12px;align-content:start">
+    <div class="card"><span class="num">1</span><h3>给每轮一个编辑预算</h3><p class="sm">别整篇重写。收益不稳定时缩小改动范围。<span class="mute">（SkillAdam、RRSI）</span></p></div>
+    <div class="card"><span class="num">2</span><h3>留一组固定回放集</h3><p class="sm">人工确认过的旧案例，每次改完都重跑，旧能力退化就不保留。<span class="mute">（SEEK）</span></p></div>
+    <div class="card"><span class="num">3</span><h3>在没见过的任务上测</h3><p class="sm">只看改进用的任务分数，会高估收益。<span class="mute">（RRSI 的观察）</span></p></div>
+    <div class="card"><span class="num">4</span><h3>定期做消融式瘦身</h3><p class="sm">逐单元去掉看影响，没影响就删或压缩，并要求不退化。<span class="mute">（SkillProx）</span></p></div>
+    <div class="card"><span class="num">5</span><h3>记下失败的尝试</h3><p class="sm">让后续修订能避开已经证明无效的改法。<span class="mute">（SkillAdam）</span></p></div>
+    <div class="card"><span class="num">6</span><h3>用扰动和变体检验</h3><p class="sm">屏蔽部分 Skill 看是否过度依赖；难度合适的变体题让信号更可靠。<span class="mute">（SkillEvoReg、TTCS）</span></p></div>
+  </div>
+  <div class="foot"><span>每条都对应上文某个方法；是否在你的场景有效，需要自己的评测来验证</span></div>
+</section>
+
+<section class="slide" data-title="参考文献">
+  <div class="kicker">附录 C · 参考文献</div>
+  <h2>文章引用的论文，及我核对到的 arXiv 编号</h2>
+  <p class="lead" style="margin:4px 0 6px;font-size:15px">编号通过 arXiv API 按标题检索得到（标题一致）。TextGrad 与 DGM 是按编号反查的，TextGrad 的 arXiv 标题与文章引用的 Nature 版标题不同。</p>
+  <div class="g2" style="gap:6px 30px;font-size:14px;align-content:start">
+    <table style="font-size:14px">
+      <tr><th>方法</th><th>arXiv</th></tr>
+      <tr><td>综述 · From Existing Methods to New Research Ideas: Two Perspectives on RSI</td><td class="mono">2610.14625</td></tr>
+      <tr><td>SkillAdam</td><td class="mono">2609.08944</td></tr>
+      <tr><td>TextGrad（Nature 版标题：Optimizing generative AI by backpropagating language model feedback）</td><td class="mono">2406.07496</td></tr>
+      <tr><td>MemRL</td><td class="mono">2601.03192</td></tr>
+      <tr><td>SEAL · Self-Adapting Language Models</td><td class="mono">2506.10943</td></tr>
+      <tr><td>RISE</td><td class="mono">2609.05295</td></tr>
+      <tr><td>ACE（对抗式单测生成的代码框架）</td><td class="mono">2605.16299</td></tr>
+      <tr><td>DMoA</td><td class="mono">2605.15706</td></tr>
+    </table>
+    <table style="font-size:14px">
+      <tr><th>方法</th><th>arXiv</th></tr>
+      <tr><td>RRSI</td><td class="mono">2609.24972</td></tr>
+      <tr><td>SkillEvoReg</td><td class="mono">2609.30861</td></tr>
+      <tr><td>TTCS</td><td class="mono">2601.22628</td></tr>
+      <tr><td>SEEK</td><td class="mono">2609.29803</td></tr>
+      <tr><td>SkillProx</td><td class="mono">2608.07449</td></tr>
+      <tr><td>Darwin Gödel Machine</td><td class="mono">2505.22954</td></tr>
+      <tr><td>ModularRSI</td><td class="mono">2609.14857</td></tr>
+      <tr><td>对照用：GEPA</td><td class="mono">2507.19457</td></tr>
+    </table>
+  </div>
+  <div class="callout" style="font-size:14px;margin-top:10px;padding:8px 16px">原文：知乎《RSI，正在重走深度学习的老路》，作者「南冥有一鱼」，青稞·论文解读，编辑于 2026-10-14。文章附的方法清单：GitHub <code>Prism-Shadow/awesome-rsi</code>。</div>
+  <div class="foot"><span>谢谢</span></div>
+</section>
+
+</main></div>
+<nav class="nav" aria-label="幻灯片导航">
+  <button id="prev" aria-label="上一页" title="上一页 (←)">‹</button>
+  <span id="count">1 / 1</span>
+  <button id="next" aria-label="下一页" title="下一页 (→ / 空格)">›</button>
+  <button id="full" aria-label="全屏" title="全屏 (F)">⛶</button>
+</nav>
+<script>
+(function(){
+  var stage=document.getElementById('stage');
+  var slides=[].slice.call(stage.querySelectorAll('.slide'));
+  var bar=document.getElementById('bar'),count=document.getElementById('count');
+  var cur=0;
+  function fit(){
+    var s=Math.min(window.innerWidth/1280,window.innerHeight/720);
+    stage.style.transform='scale('+s+')';
+  }
+  function show(n,push){
+    cur=Math.max(0,Math.min(slides.length-1,n));
+    slides.forEach(function(el,i){
+      el.classList.toggle('active',i===cur);
+      el.classList.toggle('past',i<cur);
+    });
+    bar.style.width=((cur+1)/slides.length*100)+'%';
+    count.textContent=(cur+1)+' / '+slides.length;
+    document.title=slides[cur].dataset.title+' | RSI 技术分享';
+    if(push!==false) history.replaceState(null,'','#'+(cur+1));
+  }
+  function go(d){show(cur+d);}
+  document.getElementById('prev').onclick=function(){go(-1);};
+  document.getElementById('next').onclick=function(){go(1);};
+  document.getElementById('full').onclick=function(){
+    if(document.fullscreenElement){document.exitFullscreen();}
+    else{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();}
+  };
+  document.addEventListener('keydown',function(e){
+    if(e.metaKey||e.ctrlKey||e.altKey)return;
+    var k=e.key;
+    if(k==='ArrowRight'||k==='PageDown'||k===' '||k==='Enter'){e.preventDefault();go(1);}
+    else if(k==='ArrowLeft'||k==='PageUp'||k==='Backspace'){e.preventDefault();go(-1);}
+    else if(k==='Home'){show(0);}
+    else if(k==='End'){show(slides.length-1);}
+    else if(k==='f'||k==='F'){document.getElementById('full').click();}
+  });
+  var x0=null;
+  document.addEventListener('touchstart',function(e){x0=e.touches[0].clientX;},{passive:true});
+  document.addEventListener('touchend',function(e){
+    if(x0===null)return;
+    var dx=e.changedTouches[0].clientX-x0;
+    if(Math.abs(dx)>50)go(dx<0?1:-1);
+    x0=null;
+  });
+  window.addEventListener('resize',fit);
+  window.addEventListener('hashchange',function(){
+    var n=parseInt(location.hash.slice(1),10);
+    if(n)show(n-1,false);
+  });
+  var lb=document.createElement('div');lb.className='lb';lb.innerHTML='<img alt="">';document.body.appendChild(lb);
+  document.addEventListener('click',function(e){
+    var im=e.target.closest&&e.target.closest('.fig:not(.own):not(.missing) img');
+    if(im){lb.firstChild.src=im.src;lb.classList.add('on');return;}
+    if(lb.classList.contains('on'))lb.classList.remove('on');
+  });
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')lb.classList.remove('on');});
+  function fitFig(f){
+    var im=f.querySelector('img');if(!im||!im.naturalWidth)return;
+    var cap=f.querySelector('figcaption');
+    var W=f.clientWidth,H=f.clientHeight-(cap?cap.offsetHeight:0)-2;
+    var s=Math.min(W/im.naturalWidth,H/im.naturalHeight);
+    im.style.width=Math.floor(im.naturalWidth*s)+'px';
+    im.style.height=Math.floor(im.naturalHeight*s)+'px';
+  }
+  [].forEach.call(document.querySelectorAll('.fig'),function(f){
+    var im=f.querySelector('img');if(!im)return;
+    if(im.complete&&im.naturalWidth)fitFig(f);
+    im.addEventListener('load',function(){fitFig(f);});
+  });
+  [].forEach.call(document.querySelectorAll('[data-goto]'),function(a){
+    var idx=slides.findIndex(function(s){return s.dataset.title===a.dataset.goto;});
+    if(idx<0)return;
+    a.href='#'+(idx+1);
+    var sm=document.createElement('small');sm.textContent='p'+(idx+1);a.appendChild(sm);
+  });
+  fit();
+  show((parseInt(location.hash.slice(1),10)||1)-1,false);
+})();
+</script>
+</body>
+</html>
